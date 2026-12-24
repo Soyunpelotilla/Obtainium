@@ -187,89 +187,131 @@ jobs:
           git checkout "refs/upstream-tags/$TAG" -- $TV_FILES
           python3 - <<'PYEOF'
           #!/usr/bin/env python3
-          """Aplica los cambios de TV Box sobre el código del Obtainium original.
+          """Traduce README.md del inglés al español conservando el markdown.
 
-          Cada cambio es un parche pequeño con un ancla exacta. Si el original
-          cambia esa zona y el ancla ya no está, el script falla sin tocar nada
-          más, para que el workflow se pare y no publique una versión rota.
-          Si el cambio ya estaba aplicado, se salta.
+          Enlaces, código y URL se quedan como están; solo se traduce el texto.
+          Si una línea no se puede traducir, se queda en inglés.
           """
+          import json
           import pathlib
-          import sys
-
-          fallos = []
-
-
-          def parche(ruta, nombre, ya_aplicado, ancla, reemplazo):
-              p = pathlib.Path(ruta)
-              texto = p.read_text()
-              if ya_aplicado in texto:
-                  print(f"OK (ya estaba): {nombre}")
-                  return
-              if texto.count(ancla) != 1:
-                  fallos.append(nombre)
-                  print(f"FALLO: {nombre} (ancla no encontrada o repetida en {ruta})")
-                  return
-              p.write_text(texto.replace(ancla, reemplazo))
-              print(f"OK: {nombre}")
+          import re
+          import urllib.parse
+          import urllib.request
 
 
-          # 1. Detección de TV también por leanback_only y HDMI CEC (TV Box AOSP).
-          parche(
-              "lib/providers/settings_provider.dart",
-              "detección TV leanback_only + CEC",
-              "android.software.leanback_only",
-              "          info.systemFeatures.contains('android.software.leanback');\n",
-              "          info.systemFeatures.contains('android.software.leanback') ||\n"
-              "          info.systemFeatures.contains('android.software.leanback_only') ||\n"
-              "          info.systemFeatures.contains('android.hardware.hdmi.cec');\n",
-          )
+          def traducir(texto):
+              if not re.search(r"[A-Za-z]{3,}", texto):
+                  return texto
+              # El nombre de la app no se traduce.
+              texto = texto.replace("Obtainium", "XOBTAINIUMX")
+              try:
+                  url = (
+                      "https://translate.googleapis.com/translate_a/single"
+                      "?client=gtx&sl=en&tl=es&dt=t&q=" + urllib.parse.quote(texto)
+                  )
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      datos = json.loads(r.read().decode("utf-8"))
+                  salida = "".join(seg[0] for seg in datos[0] if seg and seg[0])
+                  if salida.strip():
+                      return salida.strip().replace("XOBTAINIUMX", "Obtainium")
+              except Exception:
+                  pass
+              try:
+                  url = (
+                      "https://api.mymemory.translated.net/get?langpair=en%7Ces&q="
+                      + urllib.parse.quote(texto[:490])
+                  )
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      datos = json.loads(r.read().decode("utf-8"))
+                  salida = datos.get("responseData", {}).get("translatedText", "")
+                  if salida.strip() and "QUERY LENGTH LIMIT" not in salida:
+                      return salida.strip().replace("XOBTAINIUMX", "Obtainium")
+              except Exception:
+                  pass
+              return texto.replace("XOBTAINIUMX", "Obtainium")
 
-          # 2. Foco inicial de TV forzado al abrir.
-          p = pathlib.Path("lib/components/ui_widgets.dart")
-          texto = p.read_text()
-          if "if (scope.hasFocus) return;" not in texto:
-              print("OK (ya estaba): foco inicial TV")
-          elif texto.count("      if (scope.hasFocus) return;\n") == 1:
-              p.write_text(texto.replace("      if (scope.hasFocus) return;\n", ""))
-              print("OK: foco inicial TV")
-          else:
-              fallos.append("foco inicial TV")
-              print("FALLO: foco inicial TV")
 
-          # 3. Teclado al activar un campo de texto con el mando.
-          parche(
-              "lib/components/generated_form_renderer.dart",
-              "teclado en campos de texto",
-              "TextInput.show",
-              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-              "              widget.textFocusNode.requestFocus();\n"
-              "            });\n",
-              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-              "              if (!mounted) return;\n"
-              "              widget.textFocusNode.requestFocus();\n"
-              "              SystemChannels.textInput\n"
-              "                  .invokeMethod<void>('TextInput.show');\n"
-              "            });\n",
-          )
+          def traducir_linea(linea):
+              # Proteger enlaces [texto](url), imágenes y código `...`.
+              protegidos = []
 
-          # 4. Sin popups de bienvenida ni aviso de Google: se marcan como ya
-          #    vistos antes de que se comprueben, sin borrar código del original.
-          parche(
-              "lib/pages/home.dart",
-              "sin popups de bienvenida/Google",
-              "sp.welcomeShown = true;",
-              "    await sp.initializeSettings();\n",
-              "    await sp.initializeSettings();\n"
-              "    // Popups de bienvenida y aviso Google desactivados en este fork.\n"
-              "    sp.welcomeShown = true;\n"
-              "    sp.googleVerificationWarningShown = true;\n",
-          )
+              def guardar(m):
+                  protegidos.append(m.group(0))
+                  return f"§{len(protegidos) - 1}§"
 
-          if fallos:
-              print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
-              sys.exit(1)
-          print("Todos los cambios de TV Box aplicados.")
+              # Enlaces: se traduce el texto visible y se protege la URL.
+              def enlace(m):
+                  texto, url = m.group(1), m.group(2)
+                  if texto.strip() and not texto.startswith("!"):
+                      texto = traducir(texto)
+                  protegidos.append(f"[{texto}]({url})")
+                  return f"§{len(protegidos) - 1}§"
+
+              s = re.sub(r"<[^>]+>", guardar, linea)
+              s = re.sub(r"\[([^\]]*)\]\(([^)]+)\)", enlace, s)
+              s = re.sub(r"`[^`]+`", guardar, s)
+              s = re.sub(r"https?://\S+", guardar, s)
+              # Prefijos markdown (encabezado, lista, cita) fuera de la traducción.
+              m = re.match(r"^(\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)?)(.*)$", s)
+              prefijo, resto = m.group(1), m.group(2)
+              if re.search(r"[A-Za-z]{3,}", re.sub(r"§\d+§", "", resto)):
+                  resto = traducir(resto)
+              s = prefijo + resto
+              for _ in range(len(protegidos) + 1):
+                  for i, protegido in enumerate(protegidos):
+                      s = s.replace(f"§{i}§", protegido)
+              return s
+
+
+          def main():
+              ruta = pathlib.Path("README.md")
+              lineas = ruta.read_text().splitlines()
+              salida = []
+              en_codigo = False
+              for linea in lineas:
+                  if linea.strip().startswith("```"):
+                      en_codigo = not en_codigo
+                      salida.append(linea)
+                      continue
+                  if en_codigo or not linea.strip() or linea.strip().startswith("<!--"):
+                      salida.append(linea)
+                      continue
+                  salida.append(traducir_linea(linea))
+              texto = "\n".join(salida) + "\n"
+              insignia = (
+                  "[<img src=\"https://github.com/machiav3lli/oandbackupx/blob/"
+                  "034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png\""
+                  " alt=\"Consíguelo en GitHub\" height=\"80\">]"
+                  "(https://github.com/Soyunpelotilla/Obtainium/releases/latest)"
+              )
+              texto = re.sub(
+                  r"(## Instalación\n).*?(?=## Información de verificación)",
+                  r"\g<1>\n" + insignia + "\n\n",
+                  texto,
+                  flags=re.S,
+              )
+              # La firma de verificación es la de Jonás, no la del original, y
+              # fuera la clave PGP del autor original.
+              texto = texto.replace(
+                  "B3:53:60:1F:6A:1D:5F:D6:60:3A:E2:F5:0B:E8:0C:F3:01:36:7B:86:"
+                  "B6:AB:8B:1F:66:24:3D:A9:6C:D5:73:62",
+                  "62:4B:1D:BD:54:41:25:8E:28:9E:B4:7E:54:5E:2A:A0:50:41:7B:92:"
+                  "9A:52:0E:C2:34:B1:BA:99:46:12:F5:93",
+              )
+              lineas = [
+                  l for l in texto.splitlines()
+                  if "pgp-public-key" not in l
+                  and "keyserver" not in l
+                  and "reproducib" not in l.lower()
+                  and "8E27" not in l
+              ]
+              ruta.write_text("\n".join(lineas) + "\n")
+
+
+          if __name__ == "__main__":
+              main()
           PYEOF
           git add -A
           if git diff --cached --quiet; then
@@ -363,6 +405,7 @@ jobs:
 
 
           def traducir(texto):
+              texto = texto.replace("Obtainium", "XOBTAINIUMX")
               # 1) Google Translate (endpoint público sin clave).
               try:
                   url = (
@@ -374,7 +417,7 @@ jobs:
                       datos = json.loads(r.read().decode("utf-8"))
                   salida = "".join(seg[0] for seg in datos[0] if seg and seg[0])
                   if salida.strip():
-                      return salida.strip()
+                      return salida.strip().replace("XOBTAINIUMX", "Obtainium")
               except Exception:
                   pass
               # 2) MyMemory (API gratuita sin clave).
@@ -388,10 +431,10 @@ jobs:
                       datos = json.loads(r.read().decode("utf-8"))
                   salida = datos.get("responseData", {}).get("translatedText", "")
                   if salida.strip() and "QUERY LENGTH LIMIT" not in salida:
-                      return salida.strip()
+                      return salida.strip().replace("XOBTAINIUMX", "Obtainium")
               except Exception:
                   pass
-              return texto
+              return texto.replace("XOBTAINIUMX", "Obtainium")
 
 
           def titulo(linea):
