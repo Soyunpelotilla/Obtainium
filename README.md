@@ -1,7 +1,7 @@
 <!-- <div align="center"><a href="https://github.com/Safouene1/support-palestine-banner/blob/master/Markdown-pages/Support.md"><img src="https://raw.githubusercontent.com/Safouene1/support-palestine-banner/master/banner-support.svg" alt="Support Palestine" style="width: 100%;"></a></div> -->
 <!-- Banner temporarily removed for reasons, will re-enable or replace shortly -->
 
-# ![Icono de obtención](./assets/graphics/icon_small.png) Obtención
+# ![Icono de Obtainium](./assets/graphics/icon_small.png) Obtainium
 
 Obtenga actualizaciones de aplicaciones de Android directamente desde la fuente.
 
@@ -9,7 +9,7 @@ Obtainium le permite instalar y actualizar aplicaciones directamente desde sus p
 
 Más información:
 - [ContenidoWiki](https://wiki.obtainium.imranr.dev/) ([repositorio](https://github.com/ImranR98/Obtainium-Wiki))
-- [Obtención 101](https://www.youtube.com/watch?v=0MF_v2OBncw)
+- [Obtainium 101](https://www.youtube.com/watch?v=0MF_v2OBncw)
 - [Cómo utilizar Obtainium: guía para principiantes y avanzados](https://www.youtube.com/watch?v=BlzdK-L5wFg)
 
 Otros enlaces:
@@ -28,7 +28,7 @@ Fuentes de aplicaciones actualmente admitidas:
   - [IzzyOnDroid](https://android.izzysoft.de/)
   - [FuenteHut](https://git.sr.ht/)
 - Otros - Generales:
-  - [APKPure](https://apkpure.net/)
+  - [APKPuro](https://apkpure.net/)
   - [Aptoide](https://aptoide.com/)
   - [De arriba a abajo](https://uptodown.com/)
   - [picazón.io](https://itch.io/)
@@ -76,7 +76,7 @@ O contribuya con algunas configuraciones al sitio web creando un PR en [este rep
 Consulte la documentación pertinente, [en contribuir](docs/CONTRIBUTING.md) y [la guía del desarrollador](docs/DEVELOPER_GUIDE.md) (descripción de la arquitectura).
 
 ## Limitaciones
-- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no se disponga de métodos más confiables.
+- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no haya métodos más confiables disponibles.
 
 ## Capturas de pantalla
 
