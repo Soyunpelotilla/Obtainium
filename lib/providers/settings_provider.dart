@@ -125,9 +125,7 @@ class SettingsProvider with ChangeNotifier {
       final info = await DeviceInfoPlugin().androidInfo;
       _cachedIsTV =
           info.systemFeatures.contains('android.hardware.type.television') ||
-          info.systemFeatures.contains('android.software.leanback') ||
-          info.systemFeatures.contains('android.software.leanback_only') ||
-          info.systemFeatures.contains('android.hardware.hdmi.cec');
+          info.systemFeatures.contains('android.software.leanback');
     }
     defaultAppDir = _cachedDefaultAppDir;
     isTV = _cachedIsTV!;

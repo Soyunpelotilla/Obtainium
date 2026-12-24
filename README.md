@@ -1,101 +1,85 @@
 <!-- <div align="center"><a href="https://github.com/Safouene1/support-palestine-banner/blob/master/Markdown-pages/Support.md"><img src="https://raw.githubusercontent.com/Safouene1/support-palestine-banner/master/banner-support.svg" alt="Support Palestine" style="width: 100%;"></a></div> -->
 <!-- Banner temporarily removed for reasons, will re-enable or replace shortly -->
 
-# ![Icono de obtainium](./assets/graphics/icon_small.png) Obtainio
+# ![Icono de obtención](./assets/graphics/icon_small.png) Obtención
 
-Recibe actualizaciones de la aplicación para Android directamente de la fuente.
+Obtenga actualizaciones de aplicaciones de Android directamente desde la fuente.
 
-Obtainium te permite instalar y actualizar aplicaciones directamente desde sus páginas de versiones y recibir notificaciones cuando se publiquen nuevas versiones.
+Obtainium le permite instalar y actualizar aplicaciones directamente desde sus páginas de lanzamientos y recibir notificaciones cuando haya nuevos lanzamientos disponibles.
 
-Más datos:
-- [Wiki de Obtainium](https://wiki.obtainium.imranr.dev/) ([depósito](https://github.com/ImranR98/Obtainium-Wiki))
-- [Obtaneum 101](https://www.youtube.com/watch?v=0MF_v2OBncw)
-- [Cómo usar Obtainium: guía de principiante a avanzado](https://www.youtube.com/watch?v=BlzdK-L5wFg)
+Más información:
+- [ContenidoWiki](https://wiki.obtainium.imranr.dev/) ([repositorio](https://github.com/ImranR98/Obtainium-Wiki))
+- [Obtención 101](https://www.youtube.com/watch?v=0MF_v2OBncw)
+- [Cómo utilizar Obtainium: guía para principiantes y avanzados](https://www.youtube.com/watch?v=BlzdK-L5wFg)
 
 Otros enlaces:
-- [Sitio web](https://obtainium.imranr.dev) ([depósito](https://github.com/ImranR98/obtainium.imranr.dev))
-- [Configuraciones de aplicaciones mediante «crowdsourcing»](https://apps.obtainium.imranr.dev/) ([depósito](https://github.com/ImranR98/apps.obtainium.imranr.dev))
-- [«Aplicaciones verificadas»](https://github.com/privacyguides/verified-apps-android) - Herramienta de verificación de aplicaciones (recomendada, se integra con Obtainium)
-- [Side Of Burritos - Deberías usar esto en lugar de F-Droid | Cómo usar el feed RSS de la aplicación](https://youtu.be/FFz57zNR_M0) - Motivación inicial de esta aplicación
+- [Sitio web](https://obtainium.imranr.dev) ([repositorio](https://github.com/ImranR98/obtainium.imranr.dev))
+- [Configuraciones de aplicaciones colaborativas](https://apps.obtainium.imranr.dev/) ([repositorio](https://github.com/ImranR98/apps.obtainium.imranr.dev))
+- ["Aplicaciones verificadas"](https://github.com/privacyguides/verified-apps-android) - Herramienta de verificación de aplicaciones (recomendada, se integra con Obtainium)
+- [Side Of Burritos: deberías usar esto en lugar de F-Droid | Cómo utilizar la fuente RSS de la aplicación](https://youtu.be/FFz57zNR_M0) - Motivación original para esta aplicación
 
-Fuentes de aplicaciones compatibles actualmente:
-- Código abierto - General:
+Fuentes de aplicaciones actualmente admitidas:
+- Código abierto - Generalidades:
   - [GitHub](https://github.com/)
   - [GitLab](https://gitlab.com/)
-  - [Forgejo](https://forgejo.org/) ([Codeberg](https://codeberg.org/))
-  - [F-Droid](https://f-droid.org/)
+  - [Forgejo](https://forgejo.org/) ([Códigoberg](https://codeberg.org/))
+  - [droide F](https://f-droid.org/)
   - Repositorios F-Droid de terceros
   - [IzzyOnDroid](https://android.izzysoft.de/)
-  - [SourceHut](https://git.sr.ht/)
-- Otros Generales:
+  - [FuenteHut](https://git.sr.ht/)
+- Otros - Generales:
   - [APKPure](https://apkpure.net/)
   - [Aptoide](https://aptoide.com/)
-  - [Uptodown](https://uptodown.com/)
-  - [itch.io](https://itch.io/)
-  - [Enlace de Huawei AppGallery](https://appgallery.huawei.com/)
-  - [Tencent App Store](https://sj.qq.com/)
-  - [vivo App Store (CN)](https://h5.appstore.vivo.com.cn/)
-  - [RuStore](https://rustore.ru/)
-  - [Farsroid](https://www.farsroid.com)
-  - [Samsung Galaxy Store](https://galaxystore.samsung.com/)
-  - [LiteAPKs](https://liteapks.com/)
-  - [APK4Free](https://apk4free.net/)
+  - [De arriba a abajo](https://uptodown.com/)
+  - [picazón.io](https://itch.io/)
+  - [Galería de aplicaciones de Huawei](https://appgallery.huawei.com/)
+  - [Tienda de aplicaciones Tencent](https://sj.qq.com/)
+  - [Tienda de aplicaciones vivo (CN)](https://h5.appstore.vivo.com.cn/)
+  - [RuTienda](https://rustore.ru/)
+  - [Farsroide](https://www.farsroid.com)
+  - [Tienda Samsung Galaxy](https://galaxystore.samsung.com/)
+  - [LiteAPK](https://liteapks.com/)
+  - [APK4Gratis](https://apk4free.net/)
   - [CoolApk](https://coolapk.com/)
-  - [SourceForgeQuery](https://sourceforge.net/)
-  - Tareas de Jenkins
-  - [APKMirror](https://apkmirror.com/) *(Solo para circuito)*
-  - [RockMods](https://rockmods.net/) *(Solo para circuito)*
+  - [FuenteForge](https://sourceforge.net/)
+  - Empleos de Jenkins
+  - [APKMirror](https://apkmirror.com/) *(Solo pista)*
+  - [RockMods](https://rockmods.net/) *(Solo pista)*
 - Otros - Específicos de la aplicación:
-  - [Aplicación Telegram](https://telegram.org/)
-  - [Código de Neutron](https://neutroncode.com/)
-- Enlace directo al APK
-- «HTML» (alternativa): cualquier otra URL que devuelva una página HTML con enlaces a archivos APK
+  - [Aplicación de telegrama](https://telegram.org/)
+  - [Código de neutrones](https://neutroncode.com/)
+- Enlace directo APK
+- "HTML" (Reserva): cualquier otra URL que devuelva una página HTML con enlaces a archivos APK
 
-## Buscar configuraciones de aplicaciones
+## Encontrar configuraciones de aplicaciones
 
-Puedes encontrar configuraciones de aplicaciones colaborativas en [apps.obtainium.imranr.dev](https://apps.obtainium.imranr.dev).
+Puede encontrar configuraciones de aplicaciones colaborativas en [aplicaciones.obtainium.imranr.dev](https://apps.obtainium.imranr.dev).
 
-Si no encuentras la configuración de una aplicación que quieres, no dudes en dejar una solicitud en el [página de problemas](https://github.com/ImranR98/apps.obtainium.imranr.dev/issues).
+Si no puede encontrar la configuración para una aplicación que desea, no dude en dejar una solicitud en el [página de problemas](https://github.com/ImranR98/apps.obtainium.imranr.dev/issues).
 
-O bien, contribuye con algunas configuraciones al sitio web creando una solicitud de incorporación de cambios en [este repositorio](https://github.com/ImranR98/apps.obtainium.imranr.dev).
+O contribuya con algunas configuraciones al sitio web creando un PR en [este repositorio](https://github.com/ImranR98/apps.obtainium.imranr.dev).
 
 ## Instalación
 
-Origen imagen
-    alt="Consíguelo en GitHub"
-    height="80">](https://github.com/ImranR98/Obtainium/releases)
-Origen imagen
-     alt="Consíguela en IzzyOnDroid"
-     height="80">](https://apt.izzysoft.de/fdroid/index/apk/dev.imranr.obtainium)
-Origen imagen
-    alt="Consíguela en F-Droid"
-    height="80">](https://f-droid.org/packages/dev.imranr.obtainium.fdroid/)
+[<img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Consíguelo en GitHub" height="80">](https://github.com/Soyunpelotilla/Obtainium/releases/latest)
 
-### Google TV o Fire TV
+## Información de verificación
 
-Usa la aplicación `Downloader` con el código 4982362.
-
-### Información de verificación
-
-- Nombre del paquete:
+- Nombre del paquete: `dev.imranr.obtainium`
 - Hash SHA-256 del certificado de firma:
   ```text
-  B3:53:60:1F:6A:1D:5F:D6:60:3A:E2:F5:0B:E8:0C:F3:01:36:7B:86:B6:AB:8B:1F:66:24:3D:A9:6C:D5:73:62
+  62:4B:1D:BD:54:41:25:8E:28:9E:B4:7E:54:5E:2A:A0:50:41:7B:92:9A:52:0E:C2:34:B1:BA:99:46:12:F5:93
   ```
-  - Nota: La firma anterior también es válida para la versión de Obtainium de F-Droid, gracias a [compilaciones reproducibles](https://f-droid.org/docs/Reproducible_Builds/).
-- Clave pública PGP (para verificar los hashes APK): [pgp-public-key.asc](pgp-public-key.asc)
-  - Huella Dactilar
-  - También disponible a través de [GitHub](https://github.com/ImranR98.gpg) y [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x8e27ec48a4fe21c71055e2e3c4eb2b69c138ebea)
 
-## Contribución / Desarrollo
+## Contribuyendo / Desarrollando
 
-Consulte la documentación pertinente, [sobre cómo contribuir](docs/CONTRIBUTING.md) y [Guía de desarrollador](docs/DEVELOPER_GUIDE.md) (descripción de la arquitectura).
+Consulte la documentación pertinente, [en contribuir](docs/CONTRIBUTING.md) y [la guía del desarrollador](docs/DEVELOPER_GUIDE.md) (descripción de la arquitectura).
 
 ## Limitaciones
-- En el caso de algunas fuentes, los datos se recopilan mediante «web scraping» y pueden dejar de funcionar fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no haya métodos más fiables disponibles.
+- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no se disponga de métodos más confiables.
 
-## Imágenes de pantalla
+## Capturas de pantalla
 
-| <img src="./assets/screenshots/1.apps.png" alt="Apps Page" /> | <img src="./assets/screenshots/2.dark_theme.png" alt="Dark Theme" />           | <img src="./assets/screenshots/3.material_you.png" alt="Material You" />    |
+| <img src="./assets/screenshots/1.apps.png" alt="Página de aplicaciones" /> | <img src="./assets/screenshots/2.dark_theme.png" alt="Tema oscuro" /> | <img src="./assets/screenshots/3.material_you.png" alt="Material You" /> |
 | ------------------------------------------------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| <img src="./assets/screenshots/4.app.png" alt="App Page" />   | <img src="./assets/screenshots/5.app_opts.png" alt="App Options" /> | <img src="./assets/screenshots/6.app_webview.png" alt="App Web View" /> |
+| <img src="./assets/screenshots/4.app.png" alt="Página de la aplicación" /> | <img src="./assets/screenshots/5.app_opts.png" alt="Opciones de aplicación" /> | <img src="./assets/screenshots/6.app_webview.png" alt="Vista web de la aplicación" /> |
