@@ -36,6 +36,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           git remote add upstream https://github.com/ImranR98/Obtainium.git
           git fetch --quiet upstream main '+refs/tags/v*:refs/upstream-tags/v*'
@@ -229,17 +230,27 @@ jobs:
             "$APKSIGNER" verify "$out"
             sha256sum "$out" | cut -d' ' -f1 > "$out.sha256"
           done
+          rm -f dist/*.idsig
           ls -l dist/
 
       - name: Publicar la release con la APK
         if: steps.check.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           TAG="v$VERSION"
           NOTES="Obtainium $TAG con los cambios para TV Box de este fork: detección de TV Box AOSP, foco con el mando, teclado en campos de texto, sin popups de bienvenida y README en español. APK firmada con la clave de este fork."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --title "Obtainium $TAG (TV Box)" --notes "$NOTES"
+          # La compilación manual (Build and Release) deja creada una
+          # release en borrador con esta misma etiqueta, y GitHub no deja
+          # crear otra release con una etiqueta que ya tiene una, aunque
+          # sea borrador. Por eso se busca cualquier release (borrador o
+          # publicada) con la etiqueta, se borra solo la release (la
+          # etiqueta se queda) y se crea la buena ya publicada.
+          RELEASE_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
+          if [ -n "$RELEASE_ID" ]; then
+            echo "Ya había una release con la etiqueta $TAG (id $RELEASE_ID): se borra para publicar la firmada."
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
           fi
+          gh release create "$TAG" dist/* --title "Obtainium $TAG (TV Box)" --notes "$NOTES"
