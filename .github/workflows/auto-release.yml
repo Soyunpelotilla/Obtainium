@@ -1,7 +1,8 @@
 name: Actualización automática
 
 # Cada lunes mira si el Obtainium original ha sacado versión nueva.
-# Si la hay, sincroniza este fork manteniendo los cambios de TV Box,
+# Si la hay, sincroniza este fork reaplicando los cambios de TV Box
+# como parches pequeños sobre el código nuevo (sin conflictos de mezcla),
 # compila la APK, la firma con la clave del repo (secrets) y publica
 # una release con la APK adjunta. También se puede lanzar a mano,
 # con "force" para compilar aunque no haya versión nueva.
@@ -33,6 +34,8 @@ jobs:
 
       - name: Mirar si hay versión nueva en el original
         id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git remote add upstream https://github.com/ImranR98/Obtainium.git
           git fetch --quiet upstream main '+refs/tags/v*:refs/upstream-tags/v*'
@@ -42,8 +45,13 @@ jobs:
           echo "Última versión del original: $LATEST"
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
           if [ "$LATEST" = "$CURRENT" ] && [ "${{ inputs.force }}" != "true" ]; then
-            echo "Sin versión nueva, no se hace nada."
-            echo "build=false" >> "$GITHUB_OUTPUT"
+            if gh release view "$CURRENT" --json assets --jq '.assets | length' 2>/dev/null | grep -qv '^0$'; then
+              echo "Sin versión nueva y la release $CURRENT ya está publicada, no se hace nada."
+              echo "build=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "Sin versión nueva, pero falta la release $CURRENT: se compila y publica."
+              echo "build=true" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
@@ -58,22 +66,121 @@ jobs:
             echo "Este fork ya incluye $TAG."
             exit 0
           fi
+          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart"
           if ! git merge --no-commit --no-ff "refs/upstream-tags/$TAG"; then
-            # Los workflows se quedan como están en este fork; cualquier
-            # otro conflicto para la automatización sin publicar nada.
             CONFLICTS=$(git diff --name-only --diff-filter=U)
             echo "Conflictos: $CONFLICTS"
             for f in $CONFLICTS; do
               case "$f" in
-                .github/workflows/*) git checkout --ours "$f" && git add "$f" ;;
-                *) echo "Conflicto en $f, se para sin publicar."; git merge --abort; exit 1 ;;
+                .github/workflows/*|README.md) git checkout --ours "$f" && git add "$f" ;;
+                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart)
+                  # Se coge el archivo nuevo del original y abajo se
+                  # reaplican los cambios de TV como parches pequeños.
+                  git checkout "refs/upstream-tags/$TAG" -- "$f" && git add "$f" ;;
+                *) echo "Conflicto inesperado en $f, se para sin publicar."; git merge --abort; exit 1 ;;
               esac
             done
           fi
-          # Aunque la mezcla salga limpia, los workflows del fork no se tocan:
-          # subir cambios en ellos con el token de Actions está bloqueado.
-          git checkout HEAD -- .github/workflows/ 2>/dev/null || true
+          # Los workflows y el README en español se quedan como en este fork:
+          # subir cambios en workflows con el token de Actions está bloqueado.
+          git checkout HEAD -- .github/workflows/ README.md 2>/dev/null || true
+          # Los 4 archivos de TV se cogen frescos del original y se les
+          # aplican los cambios como parches pequeños con ancla exacta.
+          # Así no hay conflictos de mezcla: solo fallaría si el original
+          # cambia justo las líneas del parche, y entonces se para sin
+          # publicar nada.
+          git checkout "refs/upstream-tags/$TAG" -- $TV_FILES
+          python3 - <<'PYEOF'
+          #!/usr/bin/env python3
+          """Aplica los cambios de TV Box sobre el código del Obtainium original.
+
+          Cada cambio es un parche pequeño con un ancla exacta. Si el original
+          cambia esa zona y el ancla ya no está, el script falla sin tocar nada
+          más, para que el workflow se pare y no publique una versión rota.
+          Si el cambio ya estaba aplicado, se salta.
+          """
+          import pathlib
+          import sys
+
+          fallos = []
+
+
+          def parche(ruta, nombre, ya_aplicado, ancla, reemplazo):
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              if texto.count(ancla) != 1:
+                  fallos.append(nombre)
+                  print(f"FALLO: {nombre} (ancla no encontrada o repetida en {ruta})")
+                  return
+              p.write_text(texto.replace(ancla, reemplazo))
+              print(f"OK: {nombre}")
+
+
+          # 1. Detección de TV también por leanback_only y HDMI CEC (TV Box AOSP).
+          parche(
+              "lib/providers/settings_provider.dart",
+              "detección TV leanback_only + CEC",
+              "android.software.leanback_only",
+              "          info.systemFeatures.contains('android.software.leanback');\n",
+              "          info.systemFeatures.contains('android.software.leanback') ||\n"
+              "          info.systemFeatures.contains('android.software.leanback_only') ||\n"
+              "          info.systemFeatures.contains('android.hardware.hdmi.cec');\n",
+          )
+
+          # 2. Foco inicial de TV forzado al abrir.
+          p = pathlib.Path("lib/components/ui_widgets.dart")
+          texto = p.read_text()
+          if "if (scope.hasFocus) return;" not in texto:
+              print("OK (ya estaba): foco inicial TV")
+          elif texto.count("      if (scope.hasFocus) return;\n") == 1:
+              p.write_text(texto.replace("      if (scope.hasFocus) return;\n", ""))
+              print("OK: foco inicial TV")
+          else:
+              fallos.append("foco inicial TV")
+              print("FALLO: foco inicial TV")
+
+          # 3. Teclado al activar un campo de texto con el mando.
+          parche(
+              "lib/components/generated_form_renderer.dart",
+              "teclado en campos de texto",
+              "TextInput.show",
+              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+              "              widget.textFocusNode.requestFocus();\n"
+              "            });\n",
+              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+              "              if (!mounted) return;\n"
+              "              widget.textFocusNode.requestFocus();\n"
+              "              SystemChannels.textInput\n"
+              "                  .invokeMethod<void>('TextInput.show');\n"
+              "            });\n",
+          )
+
+          # 4. Sin popups de bienvenida ni aviso de Google: se marcan como ya
+          #    vistos antes de que se comprueben, sin borrar código del original.
+          parche(
+              "lib/pages/home.dart",
+              "sin popups de bienvenida/Google",
+              "sp.welcomeShown = true;",
+              "    await sp.initializeSettings();\n",
+              "    await sp.initializeSettings();\n"
+              "    // Popups de bienvenida y aviso Google desactivados en este fork.\n"
+              "    sp.welcomeShown = true;\n"
+              "    sp.googleVerificationWarningShown = true;\n",
+          )
+
+          if fallos:
+              print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
+              sys.exit(1)
+          print("Todos los cambios de TV Box aplicados.")
+          PYEOF
           git add -A
+          if git diff --cached --quiet; then
+            echo "Sin cambios que subir."
+            exit 0
+          fi
           git commit -m "Sincronizar con Obtainium $TAG manteniendo los cambios de TV Box"
           git push origin HEAD:main
 
