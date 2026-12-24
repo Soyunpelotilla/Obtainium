@@ -63,17 +63,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           TAG="${{ steps.check.outputs.latest }}"
-          if git merge-base --is-ancestor "refs/upstream-tags/$TAG" HEAD; then
-            echo "Este fork ya incluye $TAG."
-            exit 0
-          fi
           TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart"
           if ! git merge --no-commit --no-ff "refs/upstream-tags/$TAG"; then
             CONFLICTS=$(git diff --name-only --diff-filter=U)
             echo "Conflictos: $CONFLICTS"
             for f in $CONFLICTS; do
               case "$f" in
-                .github/workflows/*|README.md) git checkout --ours "$f" && git add "$f" ;;
+                .github/workflows/*) git checkout --ours "$f" && git add "$f" ;;
                 lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart)
                   # Se coge el archivo nuevo del original y abajo se
                   # reaplican los cambios de TV como parches pequeños.
@@ -82,9 +78,107 @@ jobs:
               esac
             done
           fi
-          # Los workflows y el README en español se quedan como en este fork:
-          # subir cambios en workflows con el token de Actions está bloqueado.
-          git checkout HEAD -- .github/workflows/ README.md 2>/dev/null || true
+          # Los workflows se quedan como en este fork: subir cambios en
+          # ellos con el token de Actions está bloqueado. El README es el
+          # del original, traducido al español, y se actualiza solo.
+          git checkout HEAD -- .github/workflows/ 2>/dev/null || true
+          git checkout "refs/upstream-tags/$TAG" -- README.md
+          python3 <<'PYEOF'
+          #!/usr/bin/env python3
+          """Traduce README.md del inglés al español conservando el markdown.
+
+          Enlaces, código y URL se quedan como están; solo se traduce el texto.
+          Si una línea no se puede traducir, se queda en inglés.
+          """
+          import json
+          import pathlib
+          import re
+          import urllib.parse
+          import urllib.request
+
+
+          def traducir(texto):
+              if not re.search(r"[A-Za-z]{3,}", texto):
+                  return texto
+              try:
+                  url = (
+                      "https://translate.googleapis.com/translate_a/single"
+                      "?client=gtx&sl=en&tl=es&dt=t&q=" + urllib.parse.quote(texto)
+                  )
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      datos = json.loads(r.read().decode("utf-8"))
+                  salida = "".join(seg[0] for seg in datos[0] if seg and seg[0])
+                  if salida.strip():
+                      return salida.strip()
+              except Exception:
+                  pass
+              try:
+                  url = (
+                      "https://api.mymemory.translated.net/get?langpair=en%7Ces&q="
+                      + urllib.parse.quote(texto[:490])
+                  )
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      datos = json.loads(r.read().decode("utf-8"))
+                  salida = datos.get("responseData", {}).get("translatedText", "")
+                  if salida.strip() and "QUERY LENGTH LIMIT" not in salida:
+                      return salida.strip()
+              except Exception:
+                  pass
+              return texto
+
+
+          def traducir_linea(linea):
+              # Proteger enlaces [texto](url), imágenes y código `...`.
+              protegidos = []
+
+              def guardar(m):
+                  protegidos.append(m.group(0))
+                  return f"§{len(protegidos) - 1}§"
+
+              # Enlaces: se traduce el texto visible y se protege la URL.
+              def enlace(m):
+                  texto, url = m.group(1), m.group(2)
+                  if texto.strip() and not texto.startswith("!"):
+                      texto = traducir(texto)
+                  protegidos.append(f"[{texto}]({url})")
+                  return f"§{len(protegidos) - 1}§"
+
+              s = re.sub(r"\[([^\]]*)\]\(([^)]+)\)", enlace, linea)
+              s = re.sub(r"`[^`]+`", guardar, s)
+              s = re.sub(r"https?://\S+", guardar, s)
+              # Prefijos markdown (encabezado, lista, cita) fuera de la traducción.
+              m = re.match(r"^(\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)?)(.*)$", s)
+              prefijo, resto = m.group(1), m.group(2)
+              if re.search(r"[A-Za-z]{3,}", re.sub(r"§\d+§", "", resto)):
+                  resto = traducir(resto)
+              s = prefijo + resto
+              for i, p in enumerate(protegidos):
+                  s = s.replace(f"§{i}§", p)
+              return s
+
+
+          def main():
+              ruta = pathlib.Path("README.md")
+              lineas = ruta.read_text().splitlines()
+              salida = []
+              en_codigo = False
+              for linea in lineas:
+                  if linea.strip().startswith("```"):
+                      en_codigo = not en_codigo
+                      salida.append(linea)
+                      continue
+                  if en_codigo or not linea.strip() or linea.strip().startswith("<!--"):
+                      salida.append(linea)
+                      continue
+                  salida.append(traducir_linea(linea))
+              ruta.write_text("\n".join(salida) + "\n")
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
           # Los 4 archivos de TV se cogen frescos del original y se les
           # aplican los cambios como parches pequeños con ancla exacta.
           # Así no hay conflictos de mezcla: solo fallaría si el original
