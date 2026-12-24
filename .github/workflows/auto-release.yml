@@ -256,7 +256,8 @@ jobs:
               # Prefijos markdown (encabezado, lista, cita) fuera de la traducción.
               m = re.match(r"^(\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)?)(.*)$", s)
               prefijo, resto = m.group(1), m.group(2)
-              if re.search(r"[A-Za-z]{3,}", re.sub(r"§\d+§", "", resto)):
+              limpio = re.sub(r"§\d+§", "", resto).strip()
+              if limpio != "Obtainium" and re.search(r"[A-Za-z]{3,}", limpio):
                   resto = traducir(resto)
               s = prefijo + resto
               for _ in range(len(protegidos) + 1):
@@ -280,6 +281,8 @@ jobs:
                       continue
                   salida.append(traducir_linea(linea))
               texto = "\n".join(salida) + "\n"
+              for mal in ("Obtención", "obtención", "Obtainio", "Obtaneum"):
+                  texto = texto.replace(mal, "Obtainium")
               insignia = (
                   "[<img src=\"https://github.com/machiav3lli/oandbackupx/blob/"
                   "034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png\""
