@@ -217,7 +217,7 @@ jobs:
           APKSIGNER=$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)
           mkdir -p dist
           for apk in build/app/outputs/flutter-apk/app-*normal*-release.apk; do
-            base=$(basename "$apk" | sed -e 's/^app-//' -e 's/-normal//' -e 's/-release//')
+            base=$(basename "$apk" .apk | sed -e 's/^app-//' -e 's/-normal$//' -e 's/-release$//' -e 's/-normal//')
             if [ "$base" = "app" ] || [ "$base" = "normal" ] || [ -z "$base" ]; then
               out="dist/Obtainium-v$VERSION.apk"
             else
@@ -240,17 +240,120 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG="v$VERSION"
-          NOTES="Obtainium $TAG con los cambios para TV Box de este fork: detección de TV Box AOSP, foco con el mando, teclado en campos de texto, sin popups de bienvenida y README en español. APK firmada con la clave de este fork."
-          # La compilación manual (Build and Release) deja creada una
-          # release en borrador con esta misma etiqueta, y GitHub no deja
-          # crear otra release con una etiqueta que ya tiene una, aunque
-          # sea borrador. Por eso se busca cualquier release (borrador o
-          # publicada) con la etiqueta, se borra solo la release (la
-          # etiqueta se queda) y se crea la buena ya publicada.
+          # Descripción: las novedades de la versión del Obtainium
+          # original, traducidas al español automáticamente.
+          gh api "repos/ImranR98/Obtainium/releases/tags/$TAG" --jq '.body // empty' > "$RUNNER_TEMP/notas-en.md" 2>/dev/null || true
+          if [ -s "$RUNNER_TEMP/notas-en.md" ]; then
+            python3 - < "$RUNNER_TEMP/notas-en.md" > "$RUNNER_TEMP/notas-es.md" <<'PYEOF'
+          #!/usr/bin/env python3
+          """Traduce al español las notas de la release del Obtainium original.
+
+          Lee el markdown en inglés de stdin y escribe en stdout una lista limpia
+          en español: encabezados traducidos a mano y cada novedad traducida
+          automáticamente (sin autores ni enlaces a PR). Si la traducción falla,
+          se queda la línea en inglés: nunca se pierde la descripción.
+          """
+          import json
+          import re
+          import sys
+          import urllib.parse
+          import urllib.request
+
+          ENCABEZADOS = {
+              "What's Changed": "Qué ha cambiado",
+              "New Contributors": "Nuevos colaboradores",
+              "Full Changelog": "Cambios completos",
+          }
+
+
+          def traducir(texto):
+              # 1) Google Translate (endpoint público sin clave).
+              try:
+                  url = (
+                      "https://translate.googleapis.com/translate_a/single"
+                      "?client=gtx&sl=en&tl=es&dt=t&q=" + urllib.parse.quote(texto)
+                  )
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      datos = json.loads(r.read().decode("utf-8"))
+                  salida = "".join(seg[0] for seg in datos[0] if seg and seg[0])
+                  if salida.strip():
+                      return salida.strip()
+              except Exception:
+                  pass
+              # 2) MyMemory (API gratuita sin clave).
+              try:
+                  url = (
+                      "https://api.mymemory.translated.net/get?langpair=en%7Ces&q="
+                      + urllib.parse.quote(texto[:490])
+                  )
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      datos = json.loads(r.read().decode("utf-8"))
+                  salida = datos.get("responseData", {}).get("translatedText", "")
+                  if salida.strip() and "QUERY LENGTH LIMIT" not in salida:
+                      return salida.strip()
+              except Exception:
+                  pass
+              return texto
+
+
+          def titulo(linea):
+              """De '- Título (#123) by @autor in #456' se queda con 'Título'."""
+              t = re.sub(r"^\s*[-*]\s+", "", linea)
+              t = re.split(r"\s+by\s+@|\s+in\s+#\d+\s*$", t)[0]
+              t = re.sub(r"\s*\(#\d+\)\s*", " ", t)
+              t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
+              return t.strip(" :")
+
+
+          def main():
+              salida = []
+              en_colaboradores = False
+              for linea in sys.stdin.read().splitlines():
+                  linea = linea.rstrip()
+                  if not linea.strip():
+                      salida.append("")
+                      continue
+                  m = re.match(r"^(#{1,6})\s+(.*)$", linea)
+                  if m:
+                      texto = m.group(2).strip()
+                      en_colaboradores = texto == "New Contributors"
+                      if en_colaboradores:
+                          continue
+                      salida.append(f"{m.group(1)} {ENCABEZADOS.get(texto, traducir(texto))}")
+                      continue
+                  if en_colaboradores:
+                      continue
+                  if linea.lstrip().startswith("**Full Changelog**"):
+                      enlace = re.search(r"(https?://\S+)", linea)
+                      if enlace:
+                          salida.append(f"**Cambios completos**: {enlace.group(1)}")
+                      continue
+                  if re.match(r"^\s*[-*]\s+", linea):
+                      sangria = "  " if linea.startswith((" ", "\t")) else ""
+                      t = titulo(linea)
+                      if t and not t.startswith("By @"):
+                          salida.append(f"{sangria}- {traducir(t)}")
+                      continue
+                  salida.append(traducir(linea.strip()))
+              texto = "\n".join(salida).strip()
+              # Fuera la sección de nuevos colaboradores si quedó vacía de nombres.
+              texto = re.sub(r"\n+## Nuevos colaboradores\s*$", "", texto)
+              print(texto)
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+          fi
+          if [ ! -s "$RUNNER_TEMP/notas-es.md" ]; then
+            echo "Obtainium $TAG" > "$RUNNER_TEMP/notas-es.md"
+          fi
           RELEASE_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
           if [ -n "$RELEASE_ID" ]; then
             echo "Ya había una release con la etiqueta $TAG (id $RELEASE_ID): se borra para publicar la firmada."
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
           fi
-          gh release create "$TAG" dist/* --title "Obtainium $TAG (TV Box)" --notes "$NOTES"
+          gh release create "$TAG" dist/* --title "Obtainium $TAG" --notes-file "$RUNNER_TEMP/notas-es.md"
