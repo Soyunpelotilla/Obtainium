@@ -1,0 +1,138 @@
+name: Actualización automática
+
+# Cada lunes mira si el Obtainium original ha sacado versión nueva.
+# Si la hay, sincroniza este fork manteniendo los cambios de TV Box,
+# compila la APK, la firma con la clave del repo (secrets) y publica
+# una release con la APK adjunta. También se puede lanzar a mano,
+# con "force" para compilar aunque no haya versión nueva.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      force:
+        type: boolean
+        description: Compilar aunque no haya versión nueva
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizacion-automatica
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Mirar si hay versión nueva en el original
+        id: check
+        run: |
+          git remote add upstream https://github.com/ImranR98/Obtainium.git
+          git fetch --quiet upstream main '+refs/tags/v*:refs/upstream-tags/v*'
+          LATEST=$(git for-each-ref refs/upstream-tags --sort=-v:refname --format='%(refname:short)' | head -1 | sed 's|upstream-tags/||')
+          CURRENT="v$(grep -oP '^version: [^\+]+' pubspec.yaml | tail -c +10)"
+          echo "Versión en este fork: $CURRENT"
+          echo "Última versión del original: $LATEST"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          if [ "$LATEST" = "$CURRENT" ] && [ "${{ inputs.force }}" != "true" ]; then
+            echo "Sin versión nueva, no se hace nada."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sincronizar con el original manteniendo los cambios de TV
+        if: steps.check.outputs.build == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          TAG="${{ steps.check.outputs.latest }}"
+          if git merge-base --is-ancestor "refs/upstream-tags/$TAG" HEAD; then
+            echo "Este fork ya incluye $TAG."
+            exit 0
+          fi
+          if ! git merge --no-commit --no-ff "refs/upstream-tags/$TAG"; then
+            # Los workflows se quedan como están en este fork; cualquier
+            # otro conflicto para la automatización sin publicar nada.
+            CONFLICTS=$(git diff --name-only --diff-filter=U)
+            echo "Conflictos: $CONFLICTS"
+            for f in $CONFLICTS; do
+              case "$f" in
+                .github/workflows/*) git checkout --ours "$f" && git add "$f" ;;
+                *) echo "Conflicto en $f, se para sin publicar."; git merge --abort; exit 1 ;;
+              esac
+            done
+          fi
+          # Aunque la mezcla salga limpia, los workflows del fork no se tocan:
+          # subir cambios en ellos con el token de Actions está bloqueado.
+          git checkout HEAD -- .github/workflows/ 2>/dev/null || true
+          git add -A
+          git commit -m "Sincronizar con Obtainium $TAG manteniendo los cambios de TV Box"
+          git push origin HEAD:main
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        if: steps.check.outputs.build == 'true'
+        with:
+          channel: stable
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        if: steps.check.outputs.build == 'true'
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Compilar y firmar la APK
+        if: steps.check.outputs.build == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Faltan los secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS en el repo."
+            exit 1
+          fi
+          git submodule update --init --recursive
+          flutter pub get
+          sed -i -e 's/-Wl,/-Wl,--build-id=none,/' ${PUB_CACHE:-$HOME/.pub-cache}/hosted/*/jni-*/src/CMakeLists.txt || true
+          flutter build apk --flavor normal
+          flutter build apk --split-per-abi --flavor normal
+          VERSION=$(grep -oP '^version: [^\+]+' pubspec.yaml | tail -c +10)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/obtainium.p12"
+          APKSIGNER=$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)
+          mkdir -p dist
+          for apk in build/app/outputs/flutter-apk/app-*normal*-release.apk; do
+            base=$(basename "$apk" | sed -e 's/^app-//' -e 's/-normal//' -e 's/-release//')
+            if [ "$base" = "app" ] || [ "$base" = "normal" ] || [ -z "$base" ]; then
+              out="dist/Obtainium-v$VERSION.apk"
+            else
+              out="dist/Obtainium-v$VERSION-$base.apk"
+            fi
+            "$APKSIGNER" sign --ks "$RUNNER_TEMP/obtainium.p12" --ks-type PKCS12 \
+              --ks-key-alias "${KEY_ALIAS:-obtainium}" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+              --out "$out" "$apk"
+            "$APKSIGNER" verify "$out"
+            sha256sum "$out" | cut -d' ' -f1 > "$out.sha256"
+          done
+          ls -l dist/
+
+      - name: Publicar la release con la APK
+        if: steps.check.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VERSION"
+          NOTES="Obtainium $TAG con los cambios para TV Box de este fork: detección de TV Box AOSP, foco con el mando, teclado en campos de texto, sin popups de bienvenida y README en español. APK firmada con la clave de este fork."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Obtainium $TAG (TV Box)" --notes "$NOTES"
+          fi
