@@ -182,7 +182,7 @@ jobs:
             echo "Sin cambios que subir."
             exit 0
           fi
-          git commit -m "Sincronizar con Obtainium $TAG manteniendo los cambios de TV Box"
+          git commit -m "Obtainium $TAG"
           git push origin HEAD:main
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -244,7 +244,7 @@ jobs:
           # original, traducidas al español automáticamente.
           gh api "repos/ImranR98/Obtainium/releases/tags/$TAG" --jq '.body // empty' > "$RUNNER_TEMP/notas-en.md" 2>/dev/null || true
           if [ -s "$RUNNER_TEMP/notas-en.md" ]; then
-            python3 - < "$RUNNER_TEMP/notas-en.md" > "$RUNNER_TEMP/notas-es.md" <<'PYEOF'
+            NOTAS_EN="$RUNNER_TEMP/notas-en.md" python3 > "$RUNNER_TEMP/notas-es.md" <<'PYEOF'
           #!/usr/bin/env python3
           """Traduce al español las notas de la release del Obtainium original.
 
@@ -254,7 +254,9 @@ jobs:
           se queda la línea en inglés: nunca se pierde la descripción.
           """
           import json
+          import os
           import re
+          import pathlib
           import sys
           import urllib.parse
           import urllib.request
@@ -310,7 +312,8 @@ jobs:
           def main():
               salida = []
               en_colaboradores = False
-              for linea in sys.stdin.read().splitlines():
+              entrada = pathlib.Path(os.environ['NOTAS_EN']).read_text() if os.environ.get('NOTAS_EN') else sys.stdin.read()
+              for linea in entrada.splitlines():
                   linea = linea.rstrip()
                   if not linea.strip():
                       salida.append("")
@@ -356,4 +359,11 @@ jobs:
             echo "Ya había una release con la etiqueta $TAG (id $RELEASE_ID): se borra para publicar la firmada."
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
           fi
-          gh release create "$TAG" dist/* --title "Obtainium $TAG" --notes-file "$RUNNER_TEMP/notas-es.md"
+          # La etiqueta se mueve a un commit neutro «Obtainium $TAG», para
+          # que debajo de la versión no salga el mensaje de otro commit.
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null 2>&1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "Obtainium $TAG"
+          git push origin HEAD:main
+          gh release create "$TAG" dist/* --target "$(git rev-parse HEAD)" --title "Obtainium $TAG" --notes-file "$RUNNER_TEMP/notas-es.md"
