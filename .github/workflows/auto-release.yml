@@ -100,108 +100,6 @@ jobs:
           def traducir(texto):
               if not re.search(r"[A-Za-z]{3,}", texto):
                   return texto
-              try:
-                  url = (
-                      "https://translate.googleapis.com/translate_a/single"
-                      "?client=gtx&sl=en&tl=es&dt=t&q=" + urllib.parse.quote(texto)
-                  )
-                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                  with urllib.request.urlopen(req, timeout=20) as r:
-                      datos = json.loads(r.read().decode("utf-8"))
-                  salida = "".join(seg[0] for seg in datos[0] if seg and seg[0])
-                  if salida.strip():
-                      return salida.strip()
-              except Exception:
-                  pass
-              try:
-                  url = (
-                      "https://api.mymemory.translated.net/get?langpair=en%7Ces&q="
-                      + urllib.parse.quote(texto[:490])
-                  )
-                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                  with urllib.request.urlopen(req, timeout=20) as r:
-                      datos = json.loads(r.read().decode("utf-8"))
-                  salida = datos.get("responseData", {}).get("translatedText", "")
-                  if salida.strip() and "QUERY LENGTH LIMIT" not in salida:
-                      return salida.strip()
-              except Exception:
-                  pass
-              return texto
-
-
-          def traducir_linea(linea):
-              # Proteger enlaces [texto](url), imágenes y código `...`.
-              protegidos = []
-
-              def guardar(m):
-                  protegidos.append(m.group(0))
-                  return f"§{len(protegidos) - 1}§"
-
-              # Enlaces: se traduce el texto visible y se protege la URL.
-              def enlace(m):
-                  texto, url = m.group(1), m.group(2)
-                  if texto.strip() and not texto.startswith("!"):
-                      texto = traducir(texto)
-                  protegidos.append(f"[{texto}]({url})")
-                  return f"§{len(protegidos) - 1}§"
-
-              s = re.sub(r"\[([^\]]*)\]\(([^)]+)\)", enlace, linea)
-              s = re.sub(r"`[^`]+`", guardar, s)
-              s = re.sub(r"https?://\S+", guardar, s)
-              # Prefijos markdown (encabezado, lista, cita) fuera de la traducción.
-              m = re.match(r"^(\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)?)(.*)$", s)
-              prefijo, resto = m.group(1), m.group(2)
-              if re.search(r"[A-Za-z]{3,}", re.sub(r"§\d+§", "", resto)):
-                  resto = traducir(resto)
-              s = prefijo + resto
-              for i, p in enumerate(protegidos):
-                  s = s.replace(f"§{i}§", p)
-              return s
-
-
-          def main():
-              ruta = pathlib.Path("README.md")
-              lineas = ruta.read_text().splitlines()
-              salida = []
-              en_codigo = False
-              for linea in lineas:
-                  if linea.strip().startswith("```"):
-                      en_codigo = not en_codigo
-                      salida.append(linea)
-                      continue
-                  if en_codigo or not linea.strip() or linea.strip().startswith("<!--"):
-                      salida.append(linea)
-                      continue
-                  salida.append(traducir_linea(linea))
-              ruta.write_text("\n".join(salida) + "\n")
-
-
-          if __name__ == "__main__":
-              main()
-          PYEOF
-          # Los 4 archivos de TV se cogen frescos del original y se les
-          # aplican los cambios como parches pequeños con ancla exacta.
-          # Así no hay conflictos de mezcla: solo fallaría si el original
-          # cambia justo las líneas del parche, y entonces se para sin
-          # publicar nada.
-          git checkout "refs/upstream-tags/$TAG" -- $TV_FILES
-          python3 - <<'PYEOF'
-          #!/usr/bin/env python3
-          """Traduce README.md del inglés al español conservando el markdown.
-
-          Enlaces, código y URL se quedan como están; solo se traduce el texto.
-          Si una línea no se puede traducir, se queda en inglés.
-          """
-          import json
-          import pathlib
-          import re
-          import urllib.parse
-          import urllib.request
-
-
-          def traducir(texto):
-              if not re.search(r"[A-Za-z]{3,}", texto):
-                  return texto
               # El nombre de la app no se traduce.
               texto = texto.replace("Obtainium", "XOBTAINIUMX")
               try:
@@ -315,6 +213,98 @@ jobs:
 
           if __name__ == "__main__":
               main()
+          PYEOF
+          # Los 4 archivos de TV se cogen frescos del original y se les
+          # aplican los cambios como parches pequeños con ancla exacta.
+          # Así no hay conflictos de mezcla: solo fallaría si el original
+          # cambia justo las líneas del parche, y entonces se para sin
+          # publicar nada.
+          git checkout "refs/upstream-tags/$TAG" -- $TV_FILES
+          python3 - <<'PYEOF'
+          #!/usr/bin/env python3
+          """Aplica los cambios de TV Box sobre el código del Obtainium original.
+
+          Cada cambio es un parche pequeño con un ancla exacta. Si el original
+          cambia esa zona y el ancla ya no está, el script falla sin tocar nada
+          más, para que el workflow se pare y no publique una versión rota.
+          Si el cambio ya estaba aplicado, se salta.
+          """
+          import pathlib
+          import sys
+
+          fallos = []
+
+
+          def parche(ruta, nombre, ya_aplicado, ancla, reemplazo):
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              if texto.count(ancla) != 1:
+                  fallos.append(nombre)
+                  print(f"FALLO: {nombre} (ancla no encontrada o repetida en {ruta})")
+                  return
+              p.write_text(texto.replace(ancla, reemplazo))
+              print(f"OK: {nombre}")
+
+
+          # 1. Detección de TV también por leanback_only y HDMI CEC (TV Box AOSP).
+          parche(
+              "lib/providers/settings_provider.dart",
+              "detección TV leanback_only + CEC",
+              "android.software.leanback_only",
+              "          info.systemFeatures.contains('android.software.leanback');\n",
+              "          info.systemFeatures.contains('android.software.leanback') ||\n"
+              "          info.systemFeatures.contains('android.software.leanback_only') ||\n"
+              "          info.systemFeatures.contains('android.hardware.hdmi.cec');\n",
+          )
+
+          # 2. Foco inicial de TV forzado al abrir.
+          p = pathlib.Path("lib/components/ui_widgets.dart")
+          texto = p.read_text()
+          if "if (scope.hasFocus) return;" not in texto:
+              print("OK (ya estaba): foco inicial TV")
+          elif texto.count("      if (scope.hasFocus) return;\n") == 1:
+              p.write_text(texto.replace("      if (scope.hasFocus) return;\n", ""))
+              print("OK: foco inicial TV")
+          else:
+              fallos.append("foco inicial TV")
+              print("FALLO: foco inicial TV")
+
+          # 3. Teclado al activar un campo de texto con el mando.
+          parche(
+              "lib/components/generated_form_renderer.dart",
+              "teclado en campos de texto",
+              "TextInput.show",
+              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+              "              widget.textFocusNode.requestFocus();\n"
+              "            });\n",
+              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+              "              if (!mounted) return;\n"
+              "              widget.textFocusNode.requestFocus();\n"
+              "              SystemChannels.textInput\n"
+              "                  .invokeMethod<void>('TextInput.show');\n"
+              "            });\n",
+          )
+
+          # 4. Sin popups de bienvenida ni aviso de Google: se marcan como ya
+          #    vistos antes de que se comprueben, sin borrar código del original.
+          parche(
+              "lib/pages/home.dart",
+              "sin popups de bienvenida/Google",
+              "Popups de bienvenida y aviso Google desactivados",
+              "    await sp.initializeSettings();\n",
+              "    await sp.initializeSettings();\n"
+              "    // Popups de bienvenida y aviso Google desactivados en este fork.\n"
+              "    sp.welcomeShown = true;\n"
+              "    sp.googleVerificationWarningShown = true;\n",
+          )
+
+          if fallos:
+              print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
+              sys.exit(1)
+          print("Todos los cambios de TV Box aplicados.")
           PYEOF
           git add -A
           if git diff --cached --quiet; then
