@@ -767,10 +767,14 @@ jobs:
                       "    Curve curve = Curves.ease,\n"
                       "    ScrollPositionAlignmentPolicy alignmentPolicy =\n"
                       "        ScrollPositionAlignmentPolicy.explicit,\n"
+                      "    RenderObject? targetRenderObject,\n"
                       "  }) {\n"
                       "    if (pixels <= 140) {\n"
-                      "      final destino = viewport.getOffsetToReveal(object, alignment);\n"
-                      "      if (destino.offset <= 140) return Future<void>.value();\n"
+                      "      final vista = RenderAbstractViewport.maybeOf(object);\n"
+                      "      final destino = vista?.getOffsetToReveal(object, alignment);\n"
+                      "      if (destino != null && destino.offset <= 140) {\n"
+                      "        return Future<void>.value();\n"
+                      "      }\n"
                       "    }\n"
                       "    return super.ensureVisible(\n"
                       "      object,\n"
@@ -778,10 +782,15 @@ jobs:
                       "      duration: duration,\n"
                       "      curve: curve,\n"
                       "      alignmentPolicy: alignmentPolicy,\n"
+                      "      targetRenderObject: targetRenderObject,\n"
                       "    );\n"
                       "  }\n"
                       "}\n"
                       "\n" + r"\1",
+                  ),
+                  (
+                      r"(import 'package:material_ui/material_ui\.dart';)",
+                      r"\1" + "\nimport 'package:flutter/rendering.dart';",
                   ),
               ],
           )
