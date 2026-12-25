@@ -143,15 +143,17 @@ class _TvTextFieldFocusState extends State<TvTextFieldFocus> {
         child: ListenableBuilder(
           listenable: _outerFocus,
           builder: (context, child) => Container(
-            decoration: _outerFocus.hasFocus && !_activated
-                ? BoxDecoration(
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 2,
-                    ),
-                    borderRadius: BorderRadius.circular(widget.borderRadius),
-                  )
-                : null,
+            // Borde reservado siempre: transparente sin foco, para
+            // que al aparecer no empuje ni mueva nada.
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: _outerFocus.hasFocus && !_activated
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.transparent,
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+            ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(widget.borderRadius),
               child: ExcludeFocus(excluding: !_activated, child: widget.child),

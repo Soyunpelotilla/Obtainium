@@ -561,7 +561,7 @@ class _SettingsPageState extends State<SettingsPage> {
     required Widget Function(BuildContext) childBuilder,
   }) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      RutaSinTransicion(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => Consumer<SettingsProvider>(
           builder: (ctx, sp, _) => Scaffold(
@@ -694,7 +694,7 @@ class _SettingsPageState extends State<SettingsPage> {
           settingsProvider.enableCertificatePinning ? 'enabled' : 'disabled',
         ),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
+          RutaSinTransicion(
             traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
             builder: (_) => const CertificatePinningPage(),
           ),

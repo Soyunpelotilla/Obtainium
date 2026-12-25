@@ -321,7 +321,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
           onPressed: () => setState(() => _certificates.removeAt(index)),
         ),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
+          RutaSinTransicion(
             traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
             builder: (_) => PinnedCertificateDetailPage(
               host: _hosts

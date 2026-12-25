@@ -67,7 +67,7 @@ Future<Map<String, dynamic>?> showAdditionalOptionsPage(
 
   Map<String, dynamic> values = {};
   return Navigator.of(context).push<Map<String, dynamic>>(
-    MaterialPageRoute(
+    RutaSinTransicion(
       traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
       builder: (ctx) => PopScope<Map<String, dynamic>>(
         // Leaving the page saves the settings, so there is no Continue button.

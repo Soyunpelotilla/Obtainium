@@ -76,7 +76,7 @@ O contribuya con algunas configuraciones al sitio web creando un PR en [este rep
 Consulte la documentación pertinente, [en contribuir](docs/CONTRIBUTING.md) y [la guía del desarrollador](docs/DEVELOPER_GUIDE.md) (descripción de la arquitectura).
 
 ## Limitaciones
-- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no haya métodos más fiables disponibles.
+- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no se disponga de métodos más fiables.
 
 ## Capturas de pantalla
 

@@ -554,12 +554,19 @@ class _TvFocusRingState extends State<TvFocusRing> {
       skipTraversal: true,
       includeSemantics: false,
       onFocusChange: (focused) {
-        // El pintado se queda al salir: si la pantalla ya no es
-        // la actual (dando atrás), no se apaga antes de salir.
-        if (!focused && ModalRoute.of(context)?.isCurrent == false) {
+        // El pintado se queda al salir: solo se apaga si el foco
+        // se ha movido a otro sitio de esta misma pantalla.
+        if (focused) {
+          if (!_focused) setState(() => _focused = true);
           return;
         }
-        if (focused != _focused) setState(() => _focused = focused);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_focused) return;
+          final foco = FocusManager.instance.primaryFocus?.context;
+          if (foco == null) return;
+          if (ModalRoute.of(foco) != ModalRoute.of(context)) return;
+          setState(() => _focused = false);
+        });
       },
       child: DecoratedBox(
         position: DecorationPosition.foreground,

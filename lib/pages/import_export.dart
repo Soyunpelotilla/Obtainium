@@ -278,7 +278,7 @@ class _ImportSectionState extends State<ImportSection> {
                     ? null
                     : () => Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        RutaSinTransicion(
                           traversalEdgeBehavior: traversalEdgeBehaviorFor(
                             context,
                           ),

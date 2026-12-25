@@ -13,10 +13,35 @@ import 'package:provider/provider.dart';
 /// (`parentScope`) pressing a direction at the edge of a pushed page moves
 /// focus into the inactive route behind it, which is invisible and
 /// disorienting. Touch devices keep the default behavior.
-TraversalEdgeBehavior traversalEdgeBehaviorFor(BuildContext context) =>
-    context.read<SettingsProvider>().isTV
-    ? TraversalEdgeBehavior.stop
-    : TraversalEdgeBehavior.parentScope;
+TraversalEdgeBehavior traversalEdgeBehaviorFor(BuildContext context) {
+  final esTV = context.read<SettingsProvider>().isTV;
+  RutaSinTransicion.esTV = esTV;
+  return esTV
+      ? TraversalEdgeBehavior.stop
+      : TraversalEdgeBehavior.parentScope;
+}
+
+/// Ruta instantánea en TV: cambio de pantalla sin duración.
+class RutaSinTransicion<T> extends MaterialPageRoute<T> {
+  static bool esTV = false;
+
+  RutaSinTransicion({
+    required super.builder,
+    super.settings,
+    super.fullscreenDialog,
+    super.allowSnapshotting,
+    super.barrierDismissible,
+    super.traversalEdgeBehavior,
+  });
+
+  @override
+  Duration get transitionDuration =>
+      esTV ? Duration.zero : super.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      esTV ? Duration.zero : super.reverseTransitionDuration;
+}
 
 class NavHelper {
   NavHelper._();
@@ -27,7 +52,7 @@ class NavHelper {
     bool showOppositeOfPreferredView = false,
   }) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      RutaSinTransicion(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => AppPage(
           appId: appId,
@@ -39,7 +64,7 @@ class NavHelper {
 
   static void pushSettingsPage(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      RutaSinTransicion(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => const SettingsPage(),
       ),
@@ -48,7 +73,7 @@ class NavHelper {
 
   static void pushAddAppPage(BuildContext context, {String? initialUrl}) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      RutaSinTransicion(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => AddAppPage(initialUrl: initialUrl),
       ),
@@ -57,7 +82,7 @@ class NavHelper {
 
   static void pushLogsPage(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      RutaSinTransicion(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => const LogsPage(),
       ),
@@ -66,7 +91,7 @@ class NavHelper {
 
   static void pushUpdateHealthPage(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      RutaSinTransicion(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => const UpdateHealthPage(),
       ),

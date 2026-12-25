@@ -309,7 +309,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
 
   Future<void> _openEditor(BuildContext context, UserPinSet? set) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      RutaSinTransicion(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => PinSetEditorPage(existing: set),
       ),
@@ -546,7 +546,7 @@ class _BuiltInCertificateTile extends StatelessWidget {
             : _restoreCertificate(context),
       ),
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
+        RutaSinTransicion(
           traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
           builder: (_) => PinnedCertificateDetailPage(
             host: host.host,

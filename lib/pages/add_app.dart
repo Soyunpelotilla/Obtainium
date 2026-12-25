@@ -389,7 +389,7 @@ class AddAppPageState extends State<AddAppPage> {
         await appsProvider.saveApps([app], onlyIfExists: false);
       }
       if (app != null && context.mounted) {
-        final route = MaterialPageRoute<void>(
+        final route = RutaSinTransicion<void>(
           traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
           builder: (context) => AppPage(appId: app!.id),
         );
