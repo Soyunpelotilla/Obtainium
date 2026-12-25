@@ -134,8 +134,7 @@ class _TvTextFieldFocusState extends State<TvTextFieldFocus> {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
               widget.textFocusNode.requestFocus();
-              SystemChannels.textInput
-                  .invokeMethod<void>('TextInput.show');
+              SystemChannels.textInput.invokeMethod<void>('TextInput.show');
             });
             return KeyEventResult.handled;
           }
