@@ -719,82 +719,118 @@ jobs:
               ],
           )
 
-          # 12. Al volver el foco a lo primero de una pantalla en TV, subir
-          #     hasta arriba del todo para que no baile un poco al subir/bajar.
-          parche(
+          # 12. Sin desplazamiento al mover el foco cerca de arriba en TV:
+          #     la pantalla no se mueve nada, se bloquea ese desplazamiento
+          #     pequeño en el momento en que el foco intenta hacerlo.
+          parche_multi(
               "lib/components/ui_widgets.dart",
-              "sin baile al volver arriba del todo",
-              "Sin baile al volver arriba",
+              "sin desplazamiento al mover el foco arriba",
+              "ControladorSinBaile",
               [
                   (
-                      r"(@override\s*Widget build\(BuildContext context\) => widget\.child;\s*\}\s*class _TileClipper)",
-                      "@override\n"
-                      "  Widget build(BuildContext context) {\n"
-                      "    // Sin baile al volver arriba: si el foco vuelve a lo primero\n"
-                      "    // de la pantalla, se sube hasta arriba del todo.\n"
-                      "    return Focus(\n"
-                      "      canRequestFocus: false,\n"
-                      "      skipTraversal: true,\n"
-                      "      includeSemantics: false,\n"
-                      "      onFocusChange: (hasFocus) {\n"
-                      "        if (!hasFocus || !context.read<SettingsProvider>().isTV) return;\n"
-                      "        WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-                      "          if (!mounted) return;\n"
-                      "          final focused = FocusManager.instance.primaryFocus?.context;\n"
-                      "          final box = focused?.findRenderObject() as RenderBox?;\n"
-                      "          if (box == null || !box.hasSize) return;\n"
-                      "          if (box.localToGlobal(Offset.zero).dy > 160) return;\n"
-                      "          Scrollable.maybeOf(context)?.position.animateTo(0,\n"
-                      "              duration: const Duration(milliseconds: 150),\n"
-                      "              curve: Curves.easeOut);\n"
-                      "        });\n"
-                      "      },\n"
-                      "      child: widget.child,\n"
+                      r"(class TvInitialFocus extends StatefulWidget \{)",
+                      "// ControladorSinBaile: al mover el foco cerca de arriba del\n"
+                      "/// todo, la pantalla no se desplaza nada.\n"
+                      "class ControladorSinBaile extends ScrollController {\n"
+                      "  @override\n"
+                      "  ScrollPosition createScrollPosition(\n"
+                      "    ScrollPhysics physics,\n"
+                      "    ScrollContext context,\n"
+                      "    ScrollPosition? oldPosition,\n"
+                      "  ) {\n"
+                      "    return _PosicionSinBaile(\n"
+                      "      physics: physics,\n"
+                      "      context: context,\n"
+                      "      initialPixels: initialScrollOffset,\n"
+                      "      keepScrollOffset: keepScrollOffset,\n"
+                      "      oldPosition: oldPosition,\n"
+                      "      debugLabel: debugLabel,\n"
                       "    );\n"
                       "  }\n"
                       "}\n"
                       "\n"
-                      "class _TileClipper",
+                      "class _PosicionSinBaile extends ScrollPositionWithSingleContext {\n"
+                      "  _PosicionSinBaile({\n"
+                      "    required super.physics,\n"
+                      "    required super.context,\n"
+                      "    super.initialPixels,\n"
+                      "    super.keepScrollOffset,\n"
+                      "    super.oldPosition,\n"
+                      "    super.debugLabel,\n"
+                      "  });\n"
+                      "\n"
+                      "  @override\n"
+                      "  Future<void> ensureVisible(\n"
+                      "    RenderObject object, {\n"
+                      "    double alignment = 0.0,\n"
+                      "    Duration duration = Duration.zero,\n"
+                      "    Curve curve = Curves.ease,\n"
+                      "    ScrollPositionAlignmentPolicy alignmentPolicy =\n"
+                      "        ScrollPositionAlignmentPolicy.explicit,\n"
+                      "  }) {\n"
+                      "    if (pixels <= 140) {\n"
+                      "      final destino = viewport.getOffsetToReveal(object, alignment);\n"
+                      "      if (destino.offset <= 140) return Future<void>.value();\n"
+                      "    }\n"
+                      "    return super.ensureVisible(\n"
+                      "      object,\n"
+                      "      alignment: alignment,\n"
+                      "      duration: duration,\n"
+                      "      curve: curve,\n"
+                      "      alignmentPolicy: alignmentPolicy,\n"
+                      "    );\n"
+                      "  }\n"
+                      "}\n"
+                      "\n" + r"\1",
+                  ),
+              ],
+          )
+          parche(
+              "lib/pages/settings.dart",
+              "sin desplazamiento en pantallas de ajustes",
+              "ControladorSinBaile()",
+              [
+                  (
+                      r"(body: CustomScrollView\(\s*slivers: \[\s*CustomAppBar\(title: title\),)",
+                      "body: CustomScrollView(\n"
+                      "              controller: ControladorSinBaile(),\n"
+                      "              slivers: [\n"
+                      "                CustomAppBar(title: title),",
                   ),
               ],
           )
 
-          # 13. Sin baile en Aplicaciones al mover el foco desde Buscar.
-          parche_multi(
+          # 13. Sin desplazamiento en Aplicaciones al mover el foco desde
+          #     Buscar: la lista no se mueve nada cerca de arriba.
+          parche(
               "lib/pages/apps.dart",
-              "sin baile en Aplicaciones desde Buscar",
-              "Sin baile en Aplicaciones",
+              "sin desplazamiento en Aplicaciones desde Buscar",
+              "ControladorSinBaile()",
               [
                   (
-                      r"(child: CustomScrollView\(\s*physics: const AlwaysScrollableScrollPhysics\(\),)",
-                      "child: Focus(\n"
-                      "              canRequestFocus: false,\n"
-                      "              skipTraversal: true,\n"
-                      "              includeSemantics: false,\n"
-                      "              onFocusChange: (hasFocus) {\n"
-                      "                // Sin baile en Aplicaciones: al volver el foco a\n"
-                      "                // Buscar o a los iconos de arriba, hasta arriba.\n"
-                      "                if (!hasFocus || !settingsProvider.isTV) return;\n"
-                      "                WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-                      "                  if (!mounted) return;\n"
-                      "                  final focused =\n"
-                      "                      FocusManager.instance.primaryFocus?.context;\n"
-                      "                  final box = focused?.findRenderObject() as RenderBox?;\n"
-                      "                  if (box == null || !box.hasSize) return;\n"
-                      "                  if (box.localToGlobal(Offset.zero).dy > 180) return;\n"
-                      "                  if (scrollController.hasClients) {\n"
-                      "                    scrollController.animateTo(0,\n"
-                      "                        duration: const Duration(milliseconds: 150),\n"
-                      "                        curve: Curves.easeOut);\n"
-                      "                  }\n"
-                      "                });\n"
-                      "              },\n"
-                      "              child: CustomScrollView(\n"
-                      "                physics: const AlwaysScrollableScrollPhysics(),",
+                      r"final ScrollController scrollController = ScrollController\(\);",
+                      "final ScrollController scrollController = ControladorSinBaile();",
                   ),
+              ],
+          )
+
+          # 14. Al dar atrás, el pintado de foco se queda hasta que la
+          #     pantalla sale, sin apagarse unos ms antes.
+          parche(
+              "lib/components/ui_widgets.dart",
+              "pintado de foco hasta salir de la pantalla",
+              "pintado se queda al salir",
+              [
                   (
-                      r"(\(settingsProvider\.isTV \? 160 : 96\),\s*\),\s*\),\s*\],\s*\),\s*\),\s*\),\s*\),)",
-                      r"\1" + "\n              ),",
+                      r"onFocusChange: \(focused\) \{\s*if \(focused != _focused\) setState\(\(\) => _focused = focused\);\s*\},",
+                      "onFocusChange: (focused) {\n"
+                      "        // El pintado se queda al salir: si la pantalla ya no es\n"
+                      "        // la actual (dando atrás), no se apaga antes de salir.\n"
+                      "        if (!focused && ModalRoute.of(context)?.isCurrent == false) {\n"
+                      "          return;\n"
+                      "        }\n"
+                      "        if (focused != _focused) setState(() => _focused = focused);\n"
+                      "      },",
                   ),
               ],
           )
@@ -828,8 +864,10 @@ jobs:
               ("lib/pages/settings.dart",
                "Text(_label, textAlign: TextAlign.center", True),
               ("lib/pages/update_health.dart", "autofocus: true,", True),
-              ("lib/components/ui_widgets.dart", "Sin baile al volver arriba", True),
-              ("lib/pages/apps.dart", "Sin baile en Aplicaciones", True),
+              ("lib/components/ui_widgets.dart", "ControladorSinBaile", True),
+              ("lib/pages/settings.dart", "ControladorSinBaile()", True),
+              ("lib/pages/apps.dart", "ControladorSinBaile()", True),
+              ("lib/components/ui_widgets.dart", "pintado se queda al salir", True),
           ]
           for ruta, marca, debe_estar in comprobaciones:
               esta = marca in pathlib.Path(ruta).read_text()
