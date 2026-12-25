@@ -263,7 +263,7 @@ class _ObtainiumState extends State<Obtainium> {
                     App(
                       id: obtainiumId,
                       url: obtainiumUrl,
-                      author: 'ImranR98',
+                      author: 'Soyunpelotilla',
                       name: 'Obtainium',
                       installedVersion: value!.versionName,
                       latestVersion: value.versionName!,
