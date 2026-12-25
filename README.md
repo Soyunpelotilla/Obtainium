@@ -30,7 +30,7 @@ Fuentes de aplicaciones actualmente admitidas:
 - Otros - Generales:
   - [APKPure](https://apkpure.net/)
   - [Aptoide](https://aptoide.com/)
-  - [arriba abajo](https://uptodown.com/)
+  - [De arriba a abajo](https://uptodown.com/)
   - [picazón.io](https://itch.io/)
   - [Galería de aplicaciones de Huawei](https://appgallery.huawei.com/)
   - [Tienda de aplicaciones Tencent](https://sj.qq.com/)
