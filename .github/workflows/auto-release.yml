@@ -63,14 +63,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           TAG="${{ steps.check.outputs.latest }}"
-          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart lib/main.dart lib/pages/settings.dart lib/theme.dart"
+          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart lib/main.dart lib/pages/settings.dart lib/theme.dart lib/pages/update_health.dart lib/pages/apps.dart"
           if ! git merge --no-commit --no-ff "refs/upstream-tags/$TAG"; then
             CONFLICTS=$(git diff --name-only --diff-filter=U)
             echo "Conflictos: $CONFLICTS"
             for f in $CONFLICTS; do
               case "$f" in
                 .github/workflows/*) git checkout --ours "$f" && git add "$f" ;;
-                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart|lib/main.dart|lib/pages/settings.dart|lib/theme.dart)
+                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart|lib/main.dart|lib/pages/settings.dart|lib/theme.dart|lib/pages/update_health.dart|lib/pages/apps.dart)
                   # Se coge el archivo nuevo del original y abajo se
                   # reaplican los cambios de TV como parches pequeños.
                   git checkout "refs/upstream-tags/$TAG" -- "$f" && git add "$f" ;;
@@ -82,6 +82,7 @@ jobs:
           # ellos con el token de Actions está bloqueado. El README es el
           # del original, traducido al español, y se actualiza solo.
           git checkout HEAD -- .github/workflows/ 2>/dev/null || true
+          cp README.md /tmp/README-anterior.md 2>/dev/null || true
           git checkout "refs/upstream-tags/$TAG" -- README.md
           python3 <<'PYEOF'
           #!/usr/bin/env python3
@@ -93,15 +94,12 @@ jobs:
           import json
           import pathlib
           import re
+          import time
           import urllib.parse
           import urllib.request
 
 
-          def traducir(texto):
-              if not re.search(r"[A-Za-z]{3,}", texto):
-                  return texto
-              # El nombre de la app no se traduce.
-              texto = texto.replace("Obtainium", "XOBTAINIUMX")
+          def _google(texto):
               try:
                   url = (
                       "https://translate.googleapis.com/translate_a/single"
@@ -115,6 +113,20 @@ jobs:
                       return salida.strip().replace("XOBTAINIUMX", "Obtainium")
               except Exception:
                   pass
+              return None
+
+
+          def traducir(texto):
+              if not re.search(r"[A-Za-z]{3,}", texto):
+                  return texto
+              # El nombre de la app no se traduce.
+              texto = texto.replace("Obtainium", "XOBTAINIUMX")
+              for espera in (0, 3, 8):
+                  if espera:
+                      time.sleep(espera)
+                  salida = _google(texto)
+                  if salida:
+                      return salida
               try:
                   url = (
                       "https://api.mymemory.translated.net/get?langpair=en%7Ces&q="
@@ -124,7 +136,7 @@ jobs:
                   with urllib.request.urlopen(req, timeout=20) as r:
                       datos = json.loads(r.read().decode("utf-8"))
                   salida = datos.get("responseData", {}).get("translatedText", "")
-                  if salida.strip() and "QUERY LENGTH LIMIT" not in salida:
+                  if salida.strip() and "QUERY LENGTH LIMIT" not in salida and "MYMEMORY WARNING" not in salida:
                       return salida.strip().replace("XOBTAINIUMX", "Obtainium")
               except Exception:
                   pass
@@ -208,7 +220,14 @@ jobs:
                   and "reproducib" not in l.lower()
                   and "8E27" not in l
               ]
-              ruta.write_text("\n".join(lineas) + "\n")
+              texto = "\n".join(lineas) + "\n"
+              if "## Instalación" not in texto:
+                  anterior = pathlib.Path("/tmp/README-anterior.md")
+                  if anterior.exists() and "## Instalación" in anterior.read_text():
+                      print("La traducción falló: se conserva el README anterior en español.")
+                      ruta.write_text(anterior.read_text())
+                      return
+              ruta.write_text(texto)
 
 
           if __name__ == "__main__":
@@ -257,6 +276,23 @@ jobs:
                       return
               fallos.append(nombre)
               print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+
+
+          def parche_multi(ruta, nombre, ya_aplicado, cambios):
+              """Como parche, pero aplica TODOS los cambios de la lista."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  texto, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n != 1:
+                      fallos.append(nombre)
+                      print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+                      return
+              p.write_text(texto)
+              print(f"OK: {nombre}")
 
 
           # 1. Detección de TV también por leanback_only y HDMI CEC (TV Box AOSP).
@@ -492,6 +528,213 @@ jobs:
               ],
           )
 
+          # 10. Al entrar en una pantalla en TV, sin animación de transición y
+          #     con el foco ya puesto, para que se pinte todo al instante.
+          parche_multi(
+              "lib/theme.dart",
+              "sin animación de pantalla en TV",
+              "_SinTransicionPageTransitionsBuilder",
+              [
+                  (
+                      r"pageTransitionsTheme: const PageTransitionsTheme\(\s*builders: <TargetPlatform, PageTransitionsBuilder>\{\s*"
+                      r"TargetPlatform\.android: FadeForwardsPageTransitionsBuilder\(\),",
+                      "pageTransitionsTheme: PageTransitionsTheme(\n"
+                      "      builders: <TargetPlatform, PageTransitionsBuilder>{\n"
+                      "        TargetPlatform.android: isTV\n"
+                      "            ? const _SinTransicionPageTransitionsBuilder()\n"
+                      "            : const FadeForwardsPageTransitionsBuilder(),",
+                  ),
+                  (
+                      r"(ThemeData buildObtainiumTheme\()",
+                      "class _SinTransicionPageTransitionsBuilder\n"
+                      "    extends PageTransitionsBuilder {\n"
+                      "  const _SinTransicionPageTransitionsBuilder();\n"
+                      "\n"
+                      "  @override\n"
+                      "  Widget buildTransitions<T>(\n"
+                      "    PageRoute<T> route,\n"
+                      "    BuildContext context,\n"
+                      "    Animation<double> animation,\n"
+                      "    Animation<double> secondaryAnimation,\n"
+                      "    Widget child,\n"
+                      "  ) => child;\n"
+                      "}\n"
+                      "\n"
+                      r"\1",
+                  ),
+              ],
+          )
+          parche(
+              "lib/pages/settings.dart",
+              "foco directo en el menos al entrar",
+              "autofocus: settingsProvider.isTV,\n                icon: const Icon(Icons.remove),",
+              [
+                  (
+                      r"(final Widget intervalSlider[\s\S]*?IconButton\(\s*)icon: const Icon\(Icons\.remove\),",
+                      r"\1autofocus: settingsProvider.isTV," + "\n"
+                      r"                icon: const Icon(Icons.remove),",
+                  ),
+              ],
+          )
+
+          # 11. Lo mismo en los demás menos/más: valor en el centro en TV
+          #     (Estado de las actualizaciones y edad mínima en Actualizaciones).
+          parche_multi(
+              "lib/components/ui_widgets.dart",
+              "valor en el centro en Estado de las actualizaciones",
+              "Text(_label, textAlign: TextAlign.center",
+              [
+                  (
+                      r"(final Widget slider = context\.read<SettingsProvider>\(\)\.isTV[\s\S]*?Icon\(Icons\.remove\)[\s\S]*?)const Spacer\(\),",
+                      r"\1Expanded(" + "\n"
+                      r"                child: Text(_label, textAlign: TextAlign.center)," + "\n"
+                      r"              ),",
+                  ),
+                  (
+                      r"(Expanded\(child: Text\(widget\.label, style: textTheme\.bodyLarge\)\),\s*"
+                      r"const SizedBox\(width: AppSpacings\.md\),\s*Text\(\s*)_label,",
+                      r"\1context.read<SettingsProvider>().isTV ? '' : _label,",
+                  ),
+              ],
+          )
+          parche_multi(
+              "lib/pages/settings.dart",
+              "valor en el centro en edad mínima",
+              "Text(_label, textAlign: TextAlign.center",
+              [
+                  (
+                      r"(final Widget ageSlider[\s\S]*?Icon\(Icons\.remove\)[\s\S]*?)const Spacer\(\),",
+                      r"\1Expanded(" + "\n"
+                      r"                child: Text(_label, textAlign: TextAlign.center)," + "\n"
+                      r"              ),",
+                  ),
+                  (
+                      r"(_sliderHeader\(context, tr\('minimumUpdateAgeDays'\), )_label(\))",
+                      r"\1settingsProvider.isTV ? '' : _label\2",
+                  ),
+              ],
+          )
+          parche_multi(
+              "lib/components/ui_widgets.dart",
+              "foco directo en el primer menos de Estado",
+              "autofocus: widget.autofocus && context.read<SettingsProvider>().isTV,",
+              [
+                  (
+                      r"(final Widget slider = context\.read<SettingsProvider>\(\)\.isTV\s*\? Row\(\s*children: \[\s*IconButton\(\s*)"
+                      r"icon: const Icon\(Icons\.remove\),",
+                      r"\1autofocus: widget.autofocus && context.read<SettingsProvider>().isTV," + "\n"
+                      r"                icon: const Icon(Icons.remove),",
+                  ),
+                  (
+                      r"(const NumericOptionSliderTile\(\{[^}]*?required this\.onChanged,)",
+                      r"\1" + "\n    this.autofocus = false,",
+                  ),
+                  (
+                      r"(final ValueChanged<int> onChanged;)",
+                      r"\1" + "\n  final bool autofocus;",
+                  ),
+              ],
+          )
+          parche_multi(
+              "lib/pages/update_health.dart",
+              "primer ajuste de Estado con foco directo",
+              "autofocus: true,",
+              [
+                  (
+                      r"(_sliderTile\(\s*label: tr\('updateHealthStaleReleaseCheck'\),)",
+                      r"\1" + "\n          autofocus: true,",
+                  ),
+                  (
+                      r"(Widget _sliderTile\(\{[^}]*?required ValueChanged<int> onChanged,)",
+                      r"\1" + "\n    bool autofocus = false,",
+                  ),
+                  (
+                      r"(child: NumericOptionSliderTile\(\s*label: label,)",
+                      r"\1" + "\n        autofocus: autofocus,",
+                  ),
+              ],
+          )
+
+          # 12. Al volver el foco a lo primero de una pantalla en TV, subir
+          #     hasta arriba del todo para que no baile un poco al subir/bajar.
+          parche(
+              "lib/components/ui_widgets.dart",
+              "sin baile al volver arriba del todo",
+              "Sin baile al volver arriba",
+              [
+                  (
+                      r"(@override\s*Widget build\(BuildContext context\) => widget\.child;\s*\}\s*class _TileClipper)",
+                      "@override\n"
+                      "  Widget build(BuildContext context) {\n"
+                      "    // Sin baile al volver arriba: si el foco vuelve a lo primero\n"
+                      "    // de la pantalla, se sube hasta arriba del todo.\n"
+                      "    return Focus(\n"
+                      "      canRequestFocus: false,\n"
+                      "      skipTraversal: true,\n"
+                      "      includeSemantics: false,\n"
+                      "      onFocusChange: (hasFocus) {\n"
+                      "        if (!hasFocus || !context.read<SettingsProvider>().isTV) return;\n"
+                      "        WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+                      "          if (!mounted) return;\n"
+                      "          final focused = FocusManager.instance.primaryFocus?.context;\n"
+                      "          final box = focused?.findRenderObject() as RenderBox?;\n"
+                      "          if (box == null || !box.hasSize) return;\n"
+                      "          if (box.localToGlobal(Offset.zero).dy > 160) return;\n"
+                      "          Scrollable.maybeOf(context)?.position.animateTo(0,\n"
+                      "              duration: const Duration(milliseconds: 150),\n"
+                      "              curve: Curves.easeOut);\n"
+                      "        });\n"
+                      "      },\n"
+                      "      child: widget.child,\n"
+                      "    );\n"
+                      "  }\n"
+                      "}\n"
+                      "\n"
+                      "class _TileClipper",
+                  ),
+              ],
+          )
+
+          # 13. Sin baile en Aplicaciones al mover el foco desde Buscar.
+          parche_multi(
+              "lib/pages/apps.dart",
+              "sin baile en Aplicaciones desde Buscar",
+              "Sin baile en Aplicaciones",
+              [
+                  (
+                      r"(child: CustomScrollView\(\s*physics: const AlwaysScrollableScrollPhysics\(\),)",
+                      "child: Focus(\n"
+                      "              canRequestFocus: false,\n"
+                      "              skipTraversal: true,\n"
+                      "              includeSemantics: false,\n"
+                      "              onFocusChange: (hasFocus) {\n"
+                      "                // Sin baile en Aplicaciones: al volver el foco a\n"
+                      "                // Buscar o a los iconos de arriba, hasta arriba.\n"
+                      "                if (!hasFocus || !settingsProvider.isTV) return;\n"
+                      "                WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+                      "                  if (!mounted) return;\n"
+                      "                  final focused =\n"
+                      "                      FocusManager.instance.primaryFocus?.context;\n"
+                      "                  final box = focused?.findRenderObject() as RenderBox?;\n"
+                      "                  if (box == null || !box.hasSize) return;\n"
+                      "                  if (box.localToGlobal(Offset.zero).dy > 180) return;\n"
+                      "                  if (scrollController.hasClients) {\n"
+                      "                    scrollController.animateTo(0,\n"
+                      "                        duration: const Duration(milliseconds: 150),\n"
+                      "                        curve: Curves.easeOut);\n"
+                      "                  }\n"
+                      "                });\n"
+                      "              },\n"
+                      "              child: CustomScrollView(\n"
+                      "                physics: const AlwaysScrollableScrollPhysics(),",
+                  ),
+                  (
+                      r"(\(settingsProvider\.isTV \? 160 : 96\),\s*\),\s*\),\s*\],\s*\),\s*\),\s*\),\s*\),)",
+                      r"\1" + "\n              ),",
+                  ),
+              ],
+          )
+
           # Comprobación final: todos los cambios tienen que estar en el código.
           comprobaciones = [
               ("lib/providers/settings_provider.dart", "android.software.leanback_only", True),
@@ -512,6 +755,17 @@ jobs:
               ("lib/theme.dart", "focusColor: isTV ? Colors.transparent : null,", True),
               ("lib/components/ui_widgets.dart",
                "shape: RoundedSuperellipseBorder(borderRadius: radius),", True),
+              ("lib/theme.dart", "_SinTransicionPageTransitionsBuilder", True),
+              ("lib/pages/settings.dart",
+               "autofocus: settingsProvider.isTV,\n                icon: const Icon(Icons.remove),",
+               True),
+              ("lib/components/ui_widgets.dart",
+               "Text(_label, textAlign: TextAlign.center", True),
+              ("lib/pages/settings.dart",
+               "Text(_label, textAlign: TextAlign.center", True),
+              ("lib/pages/update_health.dart", "autofocus: true,", True),
+              ("lib/components/ui_widgets.dart", "Sin baile al volver arriba", True),
+              ("lib/pages/apps.dart", "Sin baile en Aplicaciones", True),
           ]
           for ruta, marca, debe_estar in comprobaciones:
               esta = marca in pathlib.Path(ruta).read_text()
