@@ -1,14 +1,14 @@
 <!-- <div align="center"><a href="https://github.com/Safouene1/support-palestine-banner/blob/master/Markdown-pages/Support.md"><img src="https://raw.githubusercontent.com/Safouene1/support-palestine-banner/master/banner-support.svg" alt="Support Palestine" style="width: 100%;"></a></div> -->
 <!-- Banner temporarily removed for reasons, will re-enable or replace shortly -->
 
-# ![Icono de Obtainium](./assets/graphics/icon_small.png) Obtainium
+# ![Icono Obtainium](./assets/graphics/icon_small.png) Obtainium
 
 Obtenga actualizaciones de aplicaciones de Android directamente desde la fuente.
 
 Obtainium le permite instalar y actualizar aplicaciones directamente desde sus páginas de lanzamientos y recibir notificaciones cuando haya nuevos lanzamientos disponibles.
 
 Más información:
-- [ContenidoWiki](https://wiki.obtainium.imranr.dev/) ([repositorio](https://github.com/ImranR98/Obtainium-Wiki))
+- [Wiki Obtainium](https://wiki.obtainium.imranr.dev/) ([repositorio](https://github.com/ImranR98/Obtainium-Wiki))
 - [Obtainium 101](https://www.youtube.com/watch?v=0MF_v2OBncw)
 - [Cómo utilizar Obtainium: guía para principiantes y avanzados](https://www.youtube.com/watch?v=BlzdK-L5wFg)
 
@@ -23,7 +23,7 @@ Fuentes de aplicaciones actualmente admitidas:
   - [GitHub](https://github.com/)
   - [GitLab](https://gitlab.com/)
   - [Forgejo](https://forgejo.org/) ([Códigoberg](https://codeberg.org/))
-  - [droide F](https://f-droid.org/)
+  - [F-droide](https://f-droid.org/)
   - Repositorios F-Droid de terceros
   - [IzzyOnDroid](https://android.izzysoft.de/)
   - [FuenteHut](https://git.sr.ht/)
@@ -76,10 +76,10 @@ O contribuya con algunas configuraciones al sitio web creando un PR en [este rep
 Consulte la documentación pertinente, [en contribuir](docs/CONTRIBUTING.md) y [la guía del desarrollador](docs/DEVELOPER_GUIDE.md) (descripción de la arquitectura).
 
 ## Limitaciones
-- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no haya métodos más confiables disponibles.
+- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no haya métodos más fiables disponibles.
 
 ## Capturas de pantalla
 
-| <img src="./assets/screenshots/1.apps.png" alt="Página de aplicaciones" /> | <img src="./assets/screenshots/2.dark_theme.png" alt="Tema oscuro" /> | <img src="./assets/screenshots/3.material_you.png" alt="Material You" /> |
+| <img src="./assets/screenshots/1.apps.png" alt="Apps Page" /> | <img src="./assets/screenshots/2.dark_theme.png" alt="Dark Theme" />           | <img src="./assets/screenshots/3.material_you.png" alt="Material You" />    |
 | ------------------------------------------------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| <img src="./assets/screenshots/4.app.png" alt="Página de la aplicación" /> | <img src="./assets/screenshots/5.app_opts.png" alt="Opciones de aplicación" /> | <img src="./assets/screenshots/6.app_webview.png" alt="Vista web de la aplicación" /> |
+| <img src="./assets/screenshots/4.app.png" alt="App Page" />   | <img src="./assets/screenshots/5.app_opts.png" alt="App Options" /> | <img src="./assets/screenshots/6.app_webview.png" alt="App Web View" /> |

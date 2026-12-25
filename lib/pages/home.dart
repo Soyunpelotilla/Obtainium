@@ -101,6 +101,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> showWelcomeDialogs() async {
     final sp = settingsProvider;
     await sp.initializeSettings();
+    // Popups de bienvenida y aviso Google desactivados en este fork.
+    sp.welcomeShown = true;
+    sp.googleVerificationWarningShown = true;
     if (!mounted) return;
     if (!sp.welcomeShown) {
       await _showAcknowledgedDialog(
