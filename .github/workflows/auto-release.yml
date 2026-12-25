@@ -63,14 +63,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           TAG="${{ steps.check.outputs.latest }}"
-          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart lib/main.dart"
+          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart lib/main.dart lib/pages/settings.dart lib/theme.dart"
           if ! git merge --no-commit --no-ff "refs/upstream-tags/$TAG"; then
             CONFLICTS=$(git diff --name-only --diff-filter=U)
             echo "Conflictos: $CONFLICTS"
             for f in $CONFLICTS; do
               case "$f" in
                 .github/workflows/*) git checkout --ours "$f" && git add "$f" ;;
-                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart|lib/main.dart)
+                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart|lib/main.dart|lib/pages/settings.dart|lib/theme.dart)
                   # Se coge el archivo nuevo del original y abajo se
                   # reaplican los cambios de TV como parches pequeños.
                   git checkout "refs/upstream-tags/$TAG" -- "$f" && git add "$f" ;;
@@ -250,7 +250,7 @@ jobs:
                   print(f"OK (ya estaba): {nombre}")
                   return
               for patron, reemplazo in intentos:
-                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M)
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
                   if n == 1:
                       p.write_text(nuevo)
                       print(f"OK: {nombre}")
@@ -373,6 +373,125 @@ jobs:
               ],
           )
 
+          # 6. En TV, el intervalo (p. ej. «6 horas») va en el centro entre el
+          #    menos y el más, no arriba a la derecha como en el móvil.
+          parche(
+              "lib/pages/settings.dart",
+              "intervalo en el centro en TV",
+              "Text(updateIntervalLabel, textAlign: TextAlign.center",
+              [
+                  (
+                      r"(final Widget intervalSlider[\s\S]*?Icon\(Icons\.remove\)[\s\S]*?)const Spacer\(\),",
+                      r"\1Expanded(" + "\n"
+                      r"                child: Text(updateIntervalLabel, textAlign: TextAlign.center)," + "\n"
+                      r"              ),",
+                  ),
+              ],
+          )
+          parche(
+              "lib/pages/settings.dart",
+              "sin intervalo arriba a la derecha en TV",
+              "settingsProvider.isTV ? '' : updateIntervalLabel",
+              [
+                  (
+                      r"(tr\('bgUpdateCheckInterval'\),\s*)updateIntervalLabel,",
+                      r"\1settingsProvider.isTV ? '' : updateIntervalLabel,",
+                  ),
+              ],
+          )
+
+          # 7. Al volver con el mando al primer ajuste de Actualizaciones, la
+          #    pantalla sube hasta arriba del todo para que se vea el título
+          #    «Comprobaciones en segundo plano».
+          parche(
+              "lib/pages/settings.dart",
+              "subir hasta arriba al volver al primer ajuste",
+              "Scrollable.of(context).position.animateTo(0,",
+              [
+                  (
+                      r"return Column\(\s*crossAxisAlignment: CrossAxisAlignment\.stretch,\s*"
+                      r"children: \[\s*_sliderHeader\(\s*context,\s*tr\('bgUpdateCheckInterval'\),[\s\S]*?intervalSlider,\s*\],\s*\);",
+                      "return Focus(\n"
+                      "      canRequestFocus: false,\n"
+                      "      onFocusChange: (hasFocus) {\n"
+                      "        if (hasFocus && settingsProvider.isTV) {\n"
+                      "          Scrollable.of(context).position.animateTo(0,\n"
+                      "              duration: const Duration(milliseconds: 200),\n"
+                      "              curve: Curves.easeOut);\n"
+                      "        }\n"
+                      "      },\n"
+                      "      child: Column(\n"
+                      "        crossAxisAlignment: CrossAxisAlignment.stretch,\n"
+                      "        children: [\n"
+                      "          _sliderHeader(\n"
+                      "            context,\n"
+                      "            tr('bgUpdateCheckInterval'),\n"
+                      "            settingsProvider.isTV ? '' : updateIntervalLabel,\n"
+                      "          ),\n"
+                      "          intervalSlider,\n"
+                      "        ],\n"
+                      "      ),\n"
+                      "    );",
+                  ),
+              ],
+          )
+
+          # 8. Borde y relleno de foco a la vez en TV: el relleno lo pinta el
+          #    mismo anillo de foco, sin el fundido de Material que llegaba
+          #    después del borde al volver a una pantalla.
+          parche(
+              "lib/components/ui_widgets.dart",
+              "relleno de foco a la vez que el borde",
+              "color.withValues(alpha: 0.25)",
+              [
+                  (
+                      r"decoration: ShapeDecoration\(shape: ringShape\),",
+                      "decoration: ShapeDecoration(\n"
+                      "          color: _focused\n"
+                      "              ? color.withValues(alpha: 0.25)\n"
+                      "              : Colors.transparent,\n"
+                      "          shape: ringShape,\n"
+                      "        ),",
+                  ),
+              ],
+          )
+          parche(
+              "lib/theme.dart",
+              "sin relleno de foco animado de Material en TV",
+              "focusColor: isTV ? Colors.transparent : null,",
+              [
+                  (
+                      r"focusColor:\s*isTV\s*\?\s*colorScheme\.primary\.withValues\(alpha:\s*0\.4\)\s*:\s*null,",
+                      "focusColor: isTV ? Colors.transparent : null,",
+                  ),
+              ],
+          )
+
+          # 9. El borde de foco sigue las esquinas de su tarjeta (fuera 24,
+          #    dentro 6) para que no se le corten las esquinas de fuera.
+          parche(
+              "lib/components/ui_widgets.dart",
+              "borde de foco con las esquinas de la tarjeta",
+              "shape: RoundedSuperellipseBorder(borderRadius: radius),",
+              [
+                  (
+                      r"(Widget _wrapChildWithRadius\(Widget w, BorderRadius radius\) \{\s*"
+                      r"if \(w is CardTile\) \{\s*return CardTile\(\s*key: w\.key,\s*"
+                      r"padding: w\.padding,\s*borderRadius: radius,\s*color: w\.color,\s*)"
+                      r"child: w\.child,",
+                      r"\1child: w.child is TvFocusRing" + "\n"
+                      r"          ? TvFocusRing(" + "\n"
+                      r"              borderRadius: radius.topLeft.x," + "\n"
+                      r"              shape: RoundedSuperellipseBorder(borderRadius: radius)," + "\n"
+                      r"              width: (w.child as TvFocusRing).width," + "\n"
+                      r"              color: (w.child as TvFocusRing).color," + "\n"
+                      r"              child: (w.child as TvFocusRing).child," + "\n"
+                      r"            )" + "\n"
+                      r"          : w.child,",
+                  ),
+              ],
+          )
+
           # Comprobación final: todos los cambios tienen que estar en el código.
           comprobaciones = [
               ("lib/providers/settings_provider.dart", "android.software.leanback_only", True),
@@ -385,6 +504,14 @@ jobs:
               ("lib/pages/home.dart", "sp.welcomeShown = true;", True),
               ("lib/pages/home.dart", "sp.googleVerificationWarningShown = true;", True),
               ("lib/main.dart", "author: 'Soyunpelotilla'", True),
+              ("lib/pages/settings.dart",
+               "Text(updateIntervalLabel, textAlign: TextAlign.center", True),
+              ("lib/pages/settings.dart",
+               "Scrollable.of(context).position.animateTo(0,", True),
+              ("lib/components/ui_widgets.dart", "color.withValues(alpha: 0.25)", True),
+              ("lib/theme.dart", "focusColor: isTV ? Colors.transparent : null,", True),
+              ("lib/components/ui_widgets.dart",
+               "shape: RoundedSuperellipseBorder(borderRadius: radius),", True),
           ]
           for ruta, marca, debe_estar in comprobaciones:
               esta = marca in pathlib.Path(ruta).read_text()
