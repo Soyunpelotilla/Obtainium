@@ -103,7 +103,7 @@ ThemeData buildObtainiumTheme(
     ),
     listTileTheme: ListTileThemeData(shape: fieldShape),
     chipTheme: const ChipThemeData(shape: StadiumBorder()),
-    focusColor: isTV ? colorScheme.primary.withValues(alpha: 0.4) : null,
+    focusColor: isTV ? Colors.transparent : null,
     iconButtonTheme: isTV
         ? IconButtonThemeData(
             style: ButtonStyle(

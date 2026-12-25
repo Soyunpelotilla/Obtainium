@@ -1574,7 +1574,9 @@ class _UpdateIntervalSliderTileState extends State<_UpdateIntervalSliderTile> {
                         _commit(newVal);
                       },
               ),
-              const Spacer(),
+              Expanded(
+                child: Text(updateIntervalLabel, textAlign: TextAlign.center),
+              ),
               IconButton(
                 icon: const Icon(Icons.add),
                 onPressed: sliderVal >= updateIntervalNodes.length.toDouble()
@@ -1595,16 +1597,26 @@ class _UpdateIntervalSliderTileState extends State<_UpdateIntervalSliderTile> {
           )
         : rawSlider;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _sliderHeader(
-          context,
-          tr('bgUpdateCheckInterval'),
-          updateIntervalLabel,
-        ),
-        intervalSlider,
-      ],
+    return Focus(
+      canRequestFocus: false,
+      onFocusChange: (hasFocus) {
+        if (hasFocus && settingsProvider.isTV) {
+          Scrollable.of(context).position.animateTo(0,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut);
+        }
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sliderHeader(
+            context,
+            tr('bgUpdateCheckInterval'),
+            settingsProvider.isTV ? '' : updateIntervalLabel,
+          ),
+          intervalSlider,
+        ],
+      ),
     );
   }
 }

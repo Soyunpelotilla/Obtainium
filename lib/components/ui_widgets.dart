@@ -557,7 +557,12 @@ class _TvFocusRingState extends State<TvFocusRing> {
       },
       child: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: ShapeDecoration(shape: ringShape),
+        decoration: ShapeDecoration(
+          color: _focused
+              ? color.withValues(alpha: 0.25)
+              : Colors.transparent,
+          shape: ringShape,
+        ),
         child: widget.child,
       ),
     );
@@ -788,7 +793,15 @@ Widget _wrapChildWithRadius(Widget w, BorderRadius radius) {
       padding: w.padding,
       borderRadius: radius,
       color: w.color,
-      child: w.child,
+      child: w.child is TvFocusRing
+          ? TvFocusRing(
+              borderRadius: radius.topLeft.x,
+              shape: RoundedSuperellipseBorder(borderRadius: radius),
+              width: (w.child as TvFocusRing).width,
+              color: (w.child as TvFocusRing).color,
+              child: (w.child as TvFocusRing).child,
+            )
+          : w.child,
     );
   }
   if (w is ToggleTile) {
