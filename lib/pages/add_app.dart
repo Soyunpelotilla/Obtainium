@@ -662,9 +662,12 @@ class AddAppPageState extends State<AddAppPage> {
               spacing: AppSpacings.elementGap,
               runSpacing: AppSpacings.elementGap,
               children: sourceProvider.sources.map((e) {
-                return ActionChip(
-                  label: Text(
-                    '${e.name}${e.enforceTrackOnly ? ' ${tr('trackOnlyInBrackets')}' : ''}${e.canSearch ? ' ${tr('searchableInBrackets')}' : ''}',
+                // Borde en fuentes: se ve dónde estás.
+                return TvFocusRing(
+                  borderRadius: 20,
+                  child: ActionChip(
+                    label: Text(
+                      '${e.name}${e.enforceTrackOnly ? ' ${tr('trackOnlyInBrackets')}' : ''}${e.canSearch ? ' ${tr('searchableInBrackets')}' : ''}',
                   ),
                   onPressed: e.hosts.isNotEmpty
                       ? () {
@@ -676,6 +679,7 @@ class AddAppPageState extends State<AddAppPage> {
                           );
                         }
                       : null,
+                  ),
                 );
               }).toList(),
             ),
@@ -857,19 +861,25 @@ class AddAppPageState extends State<AddAppPage> {
       alignment: WrapAlignment.spaceBetween,
       spacing: AppSpacings.md,
       children: [
-        ActionChip(
-          onPressed: () {
-            openSourcesListDialog(context);
-          },
-          avatar: const Icon(Icons.dynamic_feed_outlined, size: 18),
-          label: Text(tr('supportedSources')),
+        TvFocusRing(
+          borderRadius: 20,
+          child: ActionChip(
+            onPressed: () {
+              openSourcesListDialog(context);
+            },
+            avatar: const Icon(Icons.dynamic_feed_outlined, size: 18),
+            label: Text(tr('supportedSources')),
+          ),
         ),
-        ActionChip(
-          avatar: const Icon(Icons.public, size: 18),
-          label: Text(tr('crowdsourcedConfigsShort')),
-          onPressed: () {
-            openCrowdsourcedConfigs();
-          },
+        TvFocusRing(
+          borderRadius: 20,
+          child: ActionChip(
+            avatar: const Icon(Icons.public, size: 18),
+            label: Text(tr('crowdsourcedConfigsShort')),
+            onPressed: () {
+              openCrowdsourcedConfigs();
+            },
+          ),
         ),
       ],
     ),

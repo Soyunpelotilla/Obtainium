@@ -67,7 +67,7 @@ class TvTextFieldFocus extends StatefulWidget {
     super.key,
     required this.child,
     required this.textFocusNode,
-    this.borderRadius = 4,
+    this.borderRadius = 16,
     this.autofocus = false,
   });
 
@@ -145,16 +145,19 @@ class _TvTextFieldFocusState extends State<TvTextFieldFocus> {
           builder: (context, child) => Container(
             // Borde reservado siempre: transparente sin foco, para
             // que al aparecer no empuje ni mueva nada.
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: _outerFocus.hasFocus && !_activated
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.transparent,
-                width: 2,
+            // Borde con la curva del campo, sin esquinas cortadas.
+            decoration: ShapeDecoration(
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(widget.borderRadius),
+                side: BorderSide(
+                  color: _outerFocus.hasFocus && !_activated
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.transparent,
+                  width: 2,
+                ),
               ),
-              borderRadius: BorderRadius.circular(widget.borderRadius),
             ),
-            child: ClipRRect(
+            child: ClipRSuperellipse(
               borderRadius: BorderRadius.circular(widget.borderRadius),
               child: ExcludeFocus(excluding: !_activated, child: widget.child),
             ),

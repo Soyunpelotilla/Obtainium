@@ -308,7 +308,10 @@ class _TvDropdownOptionsDialog<T> extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < entries.length; i++)
-                  ListTile(
+                  // Borde en desplegable: se ve dónde estás.
+                  TvFocusRing(
+                    borderRadius: 12,
+                    child: ListTile(
                     autofocus: i == initialFocus,
                     enabled: entries[i].enabled,
                     leading: entries[i].leadingIcon,
@@ -322,6 +325,7 @@ class _TvDropdownOptionsDialog<T> extends StatelessWidget {
                     onTap: entries[i].enabled
                         ? () => Navigator.of(context).pop(entries[i].value)
                         : null,
+                    ),
                   ),
               ],
             ),
