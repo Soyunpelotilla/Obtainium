@@ -234,7 +234,7 @@ jobs:
               main()
           PYEOF
 
-      - name: Aplicar cambios de TV Box (1 de 3)
+      - name: Aplicar cambios de TV Box (1 de 4)
         if: steps.check.outputs.build == 'true'
         run: |
           python3 <<'PYEOF'
@@ -508,7 +508,7 @@ jobs:
           print("Parte de los cambios de TV Box aplicada.")
           PYEOF
 
-      - name: Aplicar cambios de TV Box (2 de 3)
+      - name: Aplicar cambios de TV Box (2 de 4)
         if: steps.check.outputs.build == 'true'
         run: |
           python3 <<'PYEOF'
@@ -788,7 +788,7 @@ jobs:
           print("Parte de los cambios de TV Box aplicada.")
           PYEOF
 
-      - name: Aplicar cambios de TV Box (3 de 3) y subir
+      - name: Aplicar cambios de TV Box (3 de 4)
         if: steps.check.outputs.build == 'true'
         run: |
           python3 <<'PYEOF'
@@ -1068,6 +1068,103 @@ jobs:
               ],
           )
 
+
+          if fallos:
+              print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
+              sys.exit(1)
+          print("Parte de los cambios de TV Box aplicada.")
+          PYEOF
+
+      - name: Aplicar cambios de TV Box (4 de 4) y subir
+        if: steps.check.outputs.build == 'true'
+        run: |
+          python3 <<'PYEOF'
+          #!/usr/bin/env python3
+          """Aplica los cambios de TV Box sobre el código del Obtainium original.
+
+          Cada cambio busca su zona por la parte clave, tolerando cambios de
+          espacios, comillas o formato, y con una segunda forma de encontrarla
+          de reserva. Al final se comprueba que todos los cambios están de
+          verdad en el código: si falta uno, el script falla y el workflow se
+          para sin publicar una versión sin los arreglos. Si un cambio ya
+          estaba aplicado, se salta.
+          """
+          import pathlib
+          import re
+          import sys
+
+          fallos = []
+
+
+          def parche(ruta, nombre, ya_aplicado, intentos):
+              """intentos: lista de (patrón, reemplazo) en orden de preferencia.
+
+              El reemplazo puede usar \\1, \\2... para conservar la sangría.
+              Solo se aplica si el patrón aparece exactamente una vez.
+              """
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in intentos:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n == 1:
+                      p.write_text(nuevo)
+                      print(f"OK: {nombre}")
+                      return
+              fallos.append(nombre)
+              print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+
+
+          def parche_multi(ruta, nombre, ya_aplicado, cambios):
+              """Como parche, pero aplica TODOS los cambios de la lista."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  texto, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n != 1:
+                      fallos.append(nombre)
+                      print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+                      return
+              p.write_text(texto)
+              print(f"OK: {nombre}")
+
+
+          def parche_si_existe(ruta, nombre, ya_aplicado, cambios):
+              """Aplica los cambios solo si la zona vieja está; si ya está
+              corregida o no existe, se salta sin fallar."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n == 1:
+                      texto = nuevo
+              p.write_text(texto)
+              print(f"OK: {nombre}")
+
+
+          def parche_todos(ruta, nombre, ya_aplicado, patron, reemplazo):
+              """Sustituye todas las apariciones; si ya está, se salta."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              nuevo, n = re.subn(patron, reemplazo, texto)
+              if n == 0:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              p.write_text(nuevo)
+              print(f"OK: {nombre} ({n})")
+
+
           # 17. Cambio de pantalla instantáneo en TV: sin duración de
           #     transición, para que no convivan las dos pantallas un rato
           #     ni se quite el color antes de salir.
@@ -1152,6 +1249,130 @@ jobs:
               ],
           )
 
+          # 19. Borde de foco en las opciones de los desplegables en TV
+          #     (Método de instalación, Elija una aplicación instaladora...)
+          #     y en su botón Cancelar, igual que en las demás filas.
+          parche_si_existe(
+              "lib/components/ui_widgets.dart",
+              "borde de foco en desplegables",
+              "Borde en desplegable",
+              [
+                  (
+                      r"(for \(var i = 0; i < entries\.length; i\+\+\)\s*)ListTile\(",
+                      r"\1" + "// Borde en desplegable: se ve dónde estás.\n"
+                      "                  TvFocusRing(\n"
+                      "                    borderRadius: 12,\n"
+                      "                    child: ListTile(",
+                  ),
+                  (
+                      r"(: null,\s*\),\s*\],\s*\),\s*\),\s*\),\s*\),\s*actions: \[)",
+                      ": null,\n"
+                      "                    ),\n"
+                      "                  ),\n"
+                      "              ],\n"
+                      "            ),\n"
+                      "          ),\n"
+                      "        ),\n"
+                      "      ),\n"
+                      "      actions: [",
+                  ),
+                  (
+                      r"(actions: \[\s*)TextButton\(\s*onPressed: \(\) => Navigator\.of\(context\)\.pop\(\),\s*child: Text\(tr\('cancel'\)\),\s*\),",
+                      r"\1" + "TvFocusRing(\n"
+                      "          borderRadius: 12,\n"
+                      "          child: TextButton(\n"
+                      "            onPressed: () => Navigator.of(context).pop(),\n"
+                      "            child: Text(tr('cancel')),\n"
+                      "          ),\n"
+                      "        ),",
+                  ),
+              ],
+          )
+
+          # 20. Borde de foco en Fuentes admitidas, en Configuración por
+          #     crowdsourcing y en cada fuente de dentro del diálogo.
+          parche_si_existe(
+              "lib/pages/add_app.dart",
+              "borde de foco en fuentes",
+              "Borde en fuentes",
+              [
+                  (
+                      r"return ActionChip\(\s*label: Text\(\s*'\$\{e\.name\}",
+                      "// Borde en fuentes: se ve dónde estás.\n"
+                      "                return TvFocusRing(\n"
+                      "                  borderRadius: 20,\n"
+                      "                  child: ActionChip(\n"
+                      "                    label: Text(\n"
+                      "                      '${e.name}",
+                  ),
+                  (
+                      r"(: null,\s*\);\s*\}\)\.toList\(\),)",
+                      ": null,\n"
+                      "                  ),\n"
+                      "                );\n"
+                      "              }).toList(),",
+                  ),
+                  (
+                      r"children: \[\s*ActionChip\(\s*onPressed: \(\) \{\s*openSourcesListDialog\(context\);\s*\},\s*avatar: const Icon\(Icons\.dynamic_feed_outlined, size: 18\),\s*label: Text\(tr\('supportedSources'\)\),\s*\),",
+                      "children: [\n"
+                      "        TvFocusRing(\n"
+                      "          borderRadius: 20,\n"
+                      "          child: ActionChip(\n"
+                      "            onPressed: () {\n"
+                      "              openSourcesListDialog(context);\n"
+                      "            },\n"
+                      "            avatar: const Icon(Icons.dynamic_feed_outlined, size: 18),\n"
+                      "            label: Text(tr('supportedSources')),\n"
+                      "          ),\n"
+                      "        ),",
+                  ),
+                  (
+                      r"ActionChip\(\s*avatar: const Icon\(Icons\.public, size: 18\),\s*label: Text\(tr\('crowdsourcedConfigsShort'\)\),\s*onPressed: \(\) \{\s*openCrowdsourcedConfigs\(\);\s*\},\s*\),",
+                      "TvFocusRing(\n"
+                      "          borderRadius: 20,\n"
+                      "          child: ActionChip(\n"
+                      "            avatar: const Icon(Icons.public, size: 18),\n"
+                      "            label: Text(tr('crowdsourcedConfigsShort')),\n"
+                      "            onPressed: () {\n"
+                      "              openCrowdsourcedConfigs();\n"
+                      "            },\n"
+                      "          ),\n"
+                      "        ),",
+                  ),
+              ],
+          )
+
+          # 21. El borde de los campos de texto sigue la curva del campo
+          #     (superelipse y radio del campo), sin esquinas cortadas.
+          parche_si_existe(
+              "lib/components/generated_form_renderer.dart",
+              "borde de campo con la curva del campo",
+              "curva del campo",
+              [
+                  (
+                      r"this\.borderRadius = 4,",
+                      "this.borderRadius = 16,",
+                  ),
+                  (
+                      r"decoration: BoxDecoration\(\s*border: Border\.all\(\s*color: _outerFocus\.hasFocus && !_activated\s*\? Theme\.of\(context\)\.colorScheme\.primary\s*: Colors\.transparent,\s*width: 2,\s*\),\s*borderRadius: BorderRadius\.circular\(widget\.borderRadius\),\s*\),\s*child: ClipRRect\(\s*borderRadius: BorderRadius\.circular\(widget\.borderRadius\),",
+                      "// Borde con la curva del campo, sin esquinas cortadas.\n"
+                      "            decoration: ShapeDecoration(\n"
+                      "              shape: RoundedSuperellipseBorder(\n"
+                      "                borderRadius: BorderRadius.circular(widget.borderRadius),\n"
+                      "                side: BorderSide(\n"
+                      "                  color: _outerFocus.hasFocus && !_activated\n"
+                      "                      ? Theme.of(context).colorScheme.primary\n"
+                      "                      : Colors.transparent,\n"
+                      "                  width: 2,\n"
+                      "                ),\n"
+                      "              ),\n"
+                      "            ),\n"
+                      "            child: ClipRSuperellipse(\n"
+                      "              borderRadius: BorderRadius.circular(widget.borderRadius),",
+                  ),
+              ],
+          )
+
           # Comprobación final: todos los cambios tienen que estar en el código.
           comprobaciones = [
               ("lib/providers/settings_provider.dart", "android.software.leanback_only", True),
@@ -1189,6 +1410,9 @@ jobs:
               ("lib/components/ui_widgets.dart", "solo se apaga si el foco", True),
               ("lib/utils/nav_helper.dart", "class RutaSinTransicion", True),
               ("lib/components/generated_form_renderer.dart", "Borde reservado siempre", True),
+              ("lib/components/ui_widgets.dart", "Borde en desplegable", True),
+              ("lib/pages/add_app.dart", "Borde en fuentes", True),
+              ("lib/components/generated_form_renderer.dart", "curva del campo", True),
           ]
           for ruta, marca, debe_estar in comprobaciones:
               esta = marca in pathlib.Path(ruta).read_text()
