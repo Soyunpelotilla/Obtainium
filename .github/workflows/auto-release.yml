@@ -357,7 +357,6 @@ jobs:
               --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
               --out "$out" "$apk"
             "$APKSIGNER" verify "$out"
-            sha256sum "$out" | cut -d' ' -f1 > "$out.sha256"
           done
           rm -f dist/*.idsig
           ls -l dist/
