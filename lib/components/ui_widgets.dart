@@ -553,6 +553,11 @@ class _TvFocusRingState extends State<TvFocusRing> {
       skipTraversal: true,
       includeSemantics: false,
       onFocusChange: (focused) {
+        // El pintado se queda al salir: si la pantalla ya no es
+        // la actual (dando atrás), no se apaga antes de salir.
+        if (!focused && ModalRoute.of(context)?.isCurrent == false) {
+          return;
+        }
         if (focused != _focused) setState(() => _focused = focused);
       },
       child: DecoratedBox(
@@ -699,6 +704,59 @@ class CustomAppBar extends StatelessWidget {
 /// does nothing until a direction key is pressed. This focuses the first
 /// control below the app bar unless the page already focused something;
 /// arrow-up still reaches the bar geometrically.
+// ControladorSinBaile: al mover el foco cerca de arriba del
+/// todo, la pantalla no se desplaza nada.
+class ControladorSinBaile extends ScrollController {
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) {
+    return _PosicionSinBaile(
+      physics: physics,
+      context: context,
+      initialPixels: initialScrollOffset,
+      keepScrollOffset: keepScrollOffset,
+      oldPosition: oldPosition,
+      debugLabel: debugLabel,
+    );
+  }
+}
+
+class _PosicionSinBaile extends ScrollPositionWithSingleContext {
+  _PosicionSinBaile({
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.keepScrollOffset,
+    super.oldPosition,
+    super.debugLabel,
+  });
+
+  @override
+  Future<void> ensureVisible(
+    RenderObject object, {
+    double alignment = 0.0,
+    Duration duration = Duration.zero,
+    Curve curve = Curves.ease,
+    ScrollPositionAlignmentPolicy alignmentPolicy =
+        ScrollPositionAlignmentPolicy.explicit,
+  }) {
+    if (pixels <= 140) {
+      final destino = viewport.getOffsetToReveal(object, alignment);
+      if (destino.offset <= 140) return Future<void>.value();
+    }
+    return super.ensureVisible(
+      object,
+      alignment: alignment,
+      duration: duration,
+      curve: curve,
+      alignmentPolicy: alignmentPolicy,
+    );
+  }
+}
+
 class TvInitialFocus extends StatefulWidget {
   final Widget child;
 

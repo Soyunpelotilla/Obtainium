@@ -16,7 +16,7 @@ Otros enlaces:
 - [Sitio web](https://obtainium.imranr.dev) ([repositorio](https://github.com/ImranR98/obtainium.imranr.dev))
 - [Configuraciones de aplicaciones colaborativas](https://apps.obtainium.imranr.dev/) ([repositorio](https://github.com/ImranR98/apps.obtainium.imranr.dev))
 - ["Aplicaciones verificadas"](https://github.com/privacyguides/verified-apps-android) - Herramienta de verificación de aplicaciones (recomendada, se integra con Obtainium)
-- [Side Of Burritos: deberías usar esto en lugar de F-Droid | How to use app RSS feed](https://youtu.be/FFz57zNR_M0) - Motivación original para esta aplicación
+- [Side Of Burritos: deberías usar esto en lugar de F-Droid | Cómo utilizar la fuente RSS de la aplicación](https://youtu.be/FFz57zNR_M0) - Motivación original para esta aplicación
 
 Fuentes de aplicaciones actualmente admitidas:
 - Código abierto - Generalidades:
@@ -30,7 +30,7 @@ Fuentes de aplicaciones actualmente admitidas:
 - Otros - Generales:
   - [APKPure](https://apkpure.net/)
   - [Aptoide](https://aptoide.com/)
-  - [arriba abajo](https://uptodown.com/)
+  - [De arriba a abajo](https://uptodown.com/)
   - [picazón.io](https://itch.io/)
   - [Galería de aplicaciones de Huawei](https://appgallery.huawei.com/)
   - [Tienda de aplicaciones Tencent](https://sj.qq.com/)
@@ -76,7 +76,7 @@ O contribuya con algunas configuraciones al sitio web creando un PR en [este rep
 Consulte la documentación pertinente, [en contribuir](docs/CONTRIBUTING.md) y [la guía del desarrollador](docs/DEVELOPER_GUIDE.md) (descripción de la arquitectura).
 
 ## Limitaciones
-- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no haya métodos más fiables disponibles.
+- Para algunas fuentes, los datos se recopilan mediante raspado web y pueden romperse fácilmente debido a cambios en el diseño del sitio web. En tales casos, es posible que no se disponga de métodos más fiables.
 
 ## Capturas de pantalla
 

@@ -567,6 +567,7 @@ class _SettingsPageState extends State<SettingsPage> {
           builder: (ctx, sp, _) => Scaffold(
             backgroundColor: Theme.of(context).colorScheme.surface,
             body: CustomScrollView(
+              controller: ControladorSinBaile(),
               slivers: [
                 CustomAppBar(title: title),
                 SliverPadding(

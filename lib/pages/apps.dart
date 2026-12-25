@@ -64,7 +64,7 @@ class AppsPageState extends State<AppsPage> {
   bool _selectionPruneScheduled = false;
 
   final TextEditingController searchController = TextEditingController();
-  final ScrollController scrollController = ScrollController();
+  final ScrollController scrollController = ControladorSinBaile();
   final GlobalKey<RefreshIndicatorState> refreshIndicatorKey =
       GlobalKey<RefreshIndicatorState>();
 
