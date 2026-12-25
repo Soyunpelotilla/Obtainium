@@ -63,14 +63,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           TAG="${{ steps.check.outputs.latest }}"
-          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart lib/main.dart lib/pages/settings.dart lib/theme.dart lib/pages/update_health.dart lib/pages/apps.dart"
+          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart lib/main.dart lib/pages/settings.dart lib/theme.dart lib/pages/update_health.dart lib/pages/apps.dart lib/utils/nav_helper.dart lib/pages/add_app.dart lib/pages/app_additional_options.dart lib/pages/import_export.dart lib/pages/pin_set_editor.dart lib/pages/pinned_certificates.dart"
           if ! git merge --no-commit --no-ff "refs/upstream-tags/$TAG"; then
             CONFLICTS=$(git diff --name-only --diff-filter=U)
             echo "Conflictos: $CONFLICTS"
             for f in $CONFLICTS; do
               case "$f" in
                 .github/workflows/*) git checkout --ours "$f" && git add "$f" ;;
-                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart|lib/main.dart|lib/pages/settings.dart|lib/theme.dart|lib/pages/update_health.dart|lib/pages/apps.dart)
+                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart|lib/main.dart|lib/pages/settings.dart|lib/theme.dart|lib/pages/update_health.dart|lib/pages/apps.dart|lib/utils/nav_helper.dart|lib/pages/add_app.dart|lib/pages/app_additional_options.dart|lib/pages/import_export.dart|lib/pages/pin_set_editor.dart|lib/pages/pinned_certificates.dart)
                   # Se coge el archivo nuevo del original y abajo se
                   # reaplican los cambios de TV como parches pequeños.
                   git checkout "refs/upstream-tags/$TAG" -- "$f" && git add "$f" ;;
@@ -234,7 +234,7 @@ jobs:
               main()
           PYEOF
 
-      - name: Aplicar cambios de TV Box (1 de 2)
+      - name: Aplicar cambios de TV Box (1 de 3)
         if: steps.check.outputs.build == 'true'
         run: |
           python3 <<'PYEOF'
@@ -307,6 +307,21 @@ jobs:
                       texto = nuevo
               p.write_text(texto)
               print(f"OK: {nombre}")
+
+
+          def parche_todos(ruta, nombre, ya_aplicado, patron, reemplazo):
+              """Sustituye todas las apariciones; si ya está, se salta."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              nuevo, n = re.subn(patron, reemplazo, texto)
+              if n == 0:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              p.write_text(nuevo)
+              print(f"OK: {nombre} ({n})")
 
 
           # 1. Detección de TV también por leanback_only y HDMI CEC (TV Box AOSP).
@@ -490,10 +505,10 @@ jobs:
           if fallos:
               print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
               sys.exit(1)
-          print("Primera parte de los cambios de TV Box aplicada.")
+          print("Parte de los cambios de TV Box aplicada.")
           PYEOF
 
-      - name: Aplicar cambios de TV Box (2 de 2) y subir
+      - name: Aplicar cambios de TV Box (2 de 3)
         if: steps.check.outputs.build == 'true'
         run: |
           python3 <<'PYEOF'
@@ -566,6 +581,21 @@ jobs:
                       texto = nuevo
               p.write_text(texto)
               print(f"OK: {nombre}")
+
+
+          def parche_todos(ruta, nombre, ya_aplicado, patron, reemplazo):
+              """Sustituye todas las apariciones; si ya está, se salta."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              nuevo, n = re.subn(patron, reemplazo, texto)
+              if n == 0:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              p.write_text(nuevo)
+              print(f"OK: {nombre} ({n})")
 
 
           # 8. Borde y relleno de foco a la vez en TV: el relleno lo pinta el
@@ -751,6 +781,103 @@ jobs:
               ],
           )
 
+
+          if fallos:
+              print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
+              sys.exit(1)
+          print("Parte de los cambios de TV Box aplicada.")
+          PYEOF
+
+      - name: Aplicar cambios de TV Box (3 de 3) y subir
+        if: steps.check.outputs.build == 'true'
+        run: |
+          python3 <<'PYEOF'
+          #!/usr/bin/env python3
+          """Aplica los cambios de TV Box sobre el código del Obtainium original.
+
+          Cada cambio busca su zona por la parte clave, tolerando cambios de
+          espacios, comillas o formato, y con una segunda forma de encontrarla
+          de reserva. Al final se comprueba que todos los cambios están de
+          verdad en el código: si falta uno, el script falla y el workflow se
+          para sin publicar una versión sin los arreglos. Si un cambio ya
+          estaba aplicado, se salta.
+          """
+          import pathlib
+          import re
+          import sys
+
+          fallos = []
+
+
+          def parche(ruta, nombre, ya_aplicado, intentos):
+              """intentos: lista de (patrón, reemplazo) en orden de preferencia.
+
+              El reemplazo puede usar \\1, \\2... para conservar la sangría.
+              Solo se aplica si el patrón aparece exactamente una vez.
+              """
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in intentos:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n == 1:
+                      p.write_text(nuevo)
+                      print(f"OK: {nombre}")
+                      return
+              fallos.append(nombre)
+              print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+
+
+          def parche_multi(ruta, nombre, ya_aplicado, cambios):
+              """Como parche, pero aplica TODOS los cambios de la lista."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  texto, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n != 1:
+                      fallos.append(nombre)
+                      print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+                      return
+              p.write_text(texto)
+              print(f"OK: {nombre}")
+
+
+          def parche_si_existe(ruta, nombre, ya_aplicado, cambios):
+              """Aplica los cambios solo si la zona vieja está; si ya está
+              corregida o no existe, se salta sin fallar."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n == 1:
+                      texto = nuevo
+              p.write_text(texto)
+              print(f"OK: {nombre}")
+
+
+          def parche_todos(ruta, nombre, ya_aplicado, patron, reemplazo):
+              """Sustituye todas las apariciones; si ya está, se salta."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              nuevo, n = re.subn(patron, reemplazo, texto)
+              if n == 0:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              p.write_text(nuevo)
+              print(f"OK: {nombre} ({n})")
+
+
           # 12. Sin desplazamiento al mover el foco cerca de arriba en TV:
           #     la pantalla no se mueve nada, se bloquea ese desplazamiento
           #     pequeño en el momento en que el foco intenta hacerlo.
@@ -865,12 +992,19 @@ jobs:
                   (
                       r"onFocusChange: \(focused\) \{\s*if \(focused != _focused\) setState\(\(\) => _focused = focused\);\s*\},",
                       "onFocusChange: (focused) {\n"
-                      "        // El pintado se queda al salir: si la pantalla ya no es\n"
-                      "        // la actual (dando atrás), no se apaga antes de salir.\n"
-                      "        if (!focused && ModalRoute.of(context)?.isCurrent == false) {\n"
+                      "        // El pintado se queda al salir: solo se apaga si el foco\n"
+                      "        // se ha movido a otro sitio de esta misma pantalla.\n"
+                      "        if (focused) {\n"
+                      "          if (!_focused) setState(() => _focused = true);\n"
                       "          return;\n"
                       "        }\n"
-                      "        if (focused != _focused) setState(() => _focused = focused);\n"
+                      "        WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+                      "          if (!mounted || !_focused) return;\n"
+                      "          final foco = FocusManager.instance.primaryFocus?.context;\n"
+                      "          if (foco == null) return;\n"
+                      "          if (ModalRoute.of(foco) != ModalRoute.of(context)) return;\n"
+                      "          setState(() => _focused = false);\n"
+                      "        });\n"
                       "      },",
                   ),
               ],
@@ -902,6 +1036,118 @@ jobs:
                   (
                       r"(import 'package:material_ui/material_ui\.dart';)",
                       r"\1" + "\nimport 'package:flutter/rendering.dart';",
+                  ),
+              ],
+          )
+
+          # 16. El pintado solo se apaga si el foco se mueve dentro de la
+          #     misma pantalla; al salir se queda hasta que la pantalla sale.
+          parche_si_existe(
+              "lib/components/ui_widgets.dart",
+              "pintado se queda al salir, corregido",
+              "foco se ha movido a otro sitio de esta misma pantalla",
+              [
+                  (
+                      r"onFocusChange: \(focused\) \{\s*// El pintado se queda al salir: si la pantalla ya no es\s*// la actual \(dando atrás\), no se apaga antes de salir\.\s*if \(!focused && ModalRoute\.of\(context\)\?\.isCurrent == false\) \{\s*return;\s*\}\s*if \(focused != _focused\) setState\(\(\) => _focused = focused\);\s*\},",
+                      "onFocusChange: (focused) {\n"
+                      "        // El pintado se queda al salir: solo se apaga si el foco\n"
+                      "        // se ha movido a otro sitio de esta misma pantalla.\n"
+                      "        if (focused) {\n"
+                      "          if (!_focused) setState(() => _focused = true);\n"
+                      "          return;\n"
+                      "        }\n"
+                      "        WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+                      "          if (!mounted || !_focused) return;\n"
+                      "          final foco = FocusManager.instance.primaryFocus?.context;\n"
+                      "          if (foco == null) return;\n"
+                      "          if (ModalRoute.of(foco) != ModalRoute.of(context)) return;\n"
+                      "          setState(() => _focused = false);\n"
+                      "        });\n"
+                      "      },",
+                  ),
+              ],
+          )
+
+          # 17. Cambio de pantalla instantáneo en TV: sin duración de
+          #     transición, para que no convivan las dos pantallas un rato
+          #     ni se quite el color antes de salir.
+          parche_si_existe(
+              "lib/utils/nav_helper.dart",
+              "ruta instantánea en TV",
+              "class RutaSinTransicion",
+              [
+                  (
+                      r"(TraversalEdgeBehavior traversalEdgeBehaviorFor\(BuildContext context\) =>\s*context\.read<SettingsProvider>\(\)\.isTV\s*\? TraversalEdgeBehavior\.stop\s*: TraversalEdgeBehavior\.parentScope;)",
+                      "TraversalEdgeBehavior traversalEdgeBehaviorFor(BuildContext context) {\n"
+                      "  final esTV = context.read<SettingsProvider>().isTV;\n"
+                      "  RutaSinTransicion.esTV = esTV;\n"
+                      "  return esTV\n"
+                      "      ? TraversalEdgeBehavior.stop\n"
+                      "      : TraversalEdgeBehavior.parentScope;\n"
+                      "}\n"
+                      "\n"
+                      "/// Ruta instantánea en TV: cambio de pantalla sin duración.\n"
+                      "class RutaSinTransicion<T> extends MaterialPageRoute<T> {\n"
+                      "  static bool esTV = false;\n"
+                      "\n"
+                      "  RutaSinTransicion({\n"
+                      "    required super.builder,\n"
+                      "    super.settings,\n"
+                      "    super.fullscreenDialog,\n"
+                      "    super.allowSnapshotting,\n"
+                      "    super.barrierDismissible,\n"
+                      "    super.traversalEdgeBehavior,\n"
+                      "  });\n"
+                      "\n"
+                      "  @override\n"
+                      "  Duration get transitionDuration =>\n"
+                      "      esTV ? Duration.zero : super.transitionDuration;\n"
+                      "\n"
+                      "  @override\n"
+                      "  Duration get reverseTransitionDuration =>\n"
+                      "      esTV ? Duration.zero : super.reverseTransitionDuration;\n"
+                      "}",
+                  ),
+              ],
+          )
+          for _ruta in [
+              "lib/utils/nav_helper.dart",
+              "lib/pages/settings.dart",
+              "lib/pages/add_app.dart",
+              "lib/pages/app_additional_options.dart",
+              "lib/pages/import_export.dart",
+              "lib/pages/pin_set_editor.dart",
+              "lib/pages/pinned_certificates.dart",
+          ]:
+              parche_todos(
+                  _ruta,
+                  f"ruta instantánea en {_ruta}",
+                  "sin-ruta-vieja",
+                  r"(?<!extends )MaterialPageRoute(?=<|\()",
+                  "RutaSinTransicion",
+              )
+
+          # 18. El borde del buscador y de los campos de texto en TV va
+          #     siempre reservado, transparente si no tiene el foco, para
+          #     que al aparecer no empuje ni mueva nada.
+          parche_si_existe(
+              "lib/components/generated_form_renderer.dart",
+              "borde de campo reservado sin mover nada",
+              "Borde reservado siempre",
+              [
+                  (
+                      r"decoration: _outerFocus\.hasFocus && !_activated\s*\? BoxDecoration\(\s*border: Border\.all\(\s*color: Theme\.of\(context\)\.colorScheme\.primary,\s*width: 2,\s*\),\s*borderRadius: BorderRadius\.circular\(widget\.borderRadius\),\s*\)\s*: null,",
+                      "// Borde reservado siempre: transparente sin foco, para\n"
+                      "            // que al aparecer no empuje ni mueva nada.\n"
+                      "            decoration: BoxDecoration(\n"
+                      "              border: Border.all(\n"
+                      "                color: _outerFocus.hasFocus && !_activated\n"
+                      "                    ? Theme.of(context).colorScheme.primary\n"
+                      "                    : Colors.transparent,\n"
+                      "                width: 2,\n"
+                      "              ),\n"
+                      "              borderRadius: BorderRadius.circular(widget.borderRadius),\n"
+                      "            ),",
                   ),
               ],
           )
@@ -940,6 +1186,9 @@ jobs:
               ("lib/pages/apps.dart", "ControladorSinBaile()", True),
               ("lib/components/ui_widgets.dart", "pintado se queda al salir", True),
               ("lib/components/ui_widgets.dart", "RenderAbstractViewport.maybeOf", True),
+              ("lib/components/ui_widgets.dart", "solo se apaga si el foco", True),
+              ("lib/utils/nav_helper.dart", "class RutaSinTransicion", True),
+              ("lib/components/generated_form_renderer.dart", "Borde reservado siempre", True),
           ]
           for ruta, marca, debe_estar in comprobaciones:
               esta = marca in pathlib.Path(ruta).read_text()
