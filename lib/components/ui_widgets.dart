@@ -735,7 +735,29 @@ class _TvInitialFocusState extends State<TvInitialFocus> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    // Sin baile al volver arriba: si el foco vuelve a lo primero
+    // de la pantalla, se sube hasta arriba del todo.
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (hasFocus) {
+        if (!hasFocus || !context.read<SettingsProvider>().isTV) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final focused = FocusManager.instance.primaryFocus?.context;
+          final box = focused?.findRenderObject() as RenderBox?;
+          if (box == null || !box.hasSize) return;
+          if (box.localToGlobal(Offset.zero).dy > 160) return;
+          Scrollable.maybeOf(context)?.position.animateTo(0,
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOut);
+        });
+      },
+      child: widget.child,
+    );
+  }
 }
 
 class _TileClipper extends CustomClipper<Path> {
@@ -971,6 +993,7 @@ class NumericOptionSliderTile extends StatefulWidget {
   final List<int> options;
   final int value;
   final ValueChanged<int> onChanged;
+  final bool autofocus;
   final String Function(int value) labelBuilder;
 
   const NumericOptionSliderTile({
@@ -979,6 +1002,7 @@ class NumericOptionSliderTile extends StatefulWidget {
     required this.options,
     required this.value,
     required this.onChanged,
+    this.autofocus = false,
     required this.labelBuilder,
   });
 
@@ -1039,6 +1063,7 @@ class _NumericOptionSliderTileState extends State<NumericOptionSliderTile> {
         ? Row(
             children: [
               IconButton(
+                autofocus: widget.autofocus && context.read<SettingsProvider>().isTV,
                 icon: const Icon(Icons.remove),
                 onPressed: sliderVal <= 0
                     ? null
@@ -1049,7 +1074,9 @@ class _NumericOptionSliderTileState extends State<NumericOptionSliderTile> {
                         _commit();
                       },
               ),
-              const Spacer(),
+              Expanded(
+                child: Text(_label, textAlign: TextAlign.center),
+              ),
               IconButton(
                 icon: const Icon(Icons.add),
                 onPressed: sliderVal >= max
@@ -1075,7 +1102,7 @@ class _NumericOptionSliderTileState extends State<NumericOptionSliderTile> {
             Expanded(child: Text(widget.label, style: textTheme.bodyLarge)),
             const SizedBox(width: AppSpacings.md),
             Text(
-              _label,
+              context.read<SettingsProvider>().isTV ? '' : _label,
               style: textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),

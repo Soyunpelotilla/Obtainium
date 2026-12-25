@@ -1401,7 +1401,9 @@ class _MinimumUpdateAgeSliderTileState
                         _commit();
                       },
               ),
-              const Spacer(),
+              Expanded(
+                child: Text(_label, textAlign: TextAlign.center),
+              ),
               IconButton(
                 icon: const Icon(Icons.add),
                 onPressed:
@@ -1425,7 +1427,7 @@ class _MinimumUpdateAgeSliderTileState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _sliderHeader(context, tr('minimumUpdateAgeDays'), _label),
+        _sliderHeader(context, tr('minimumUpdateAgeDays'), settingsProvider.isTV ? '' : _label),
         ageSlider,
       ],
     );
@@ -1559,6 +1561,7 @@ class _UpdateIntervalSliderTileState extends State<_UpdateIntervalSliderTile> {
         ? Row(
             children: [
               IconButton(
+                autofocus: settingsProvider.isTV,
                 icon: const Icon(Icons.remove),
                 onPressed: sliderVal <= 0
                     ? null

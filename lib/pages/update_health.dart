@@ -101,6 +101,7 @@ class UpdateHealthPage extends StatelessWidget {
       children: shapeCardTiles([
         _sliderTile(
           label: tr('updateHealthStaleReleaseCheck'),
+          autofocus: true,
           options: updateHealthDayOptions,
           value: settingsProvider.updateHealthStaleReleaseDays,
           labelBuilder: updateHealthDaysLabel,
@@ -171,11 +172,13 @@ class UpdateHealthPage extends StatelessWidget {
     required int value,
     required String Function(int) labelBuilder,
     required ValueChanged<int> onChanged,
+    bool autofocus = false,
   }) {
     return CardTile(
       padding: AppPaddings.sliderTile,
       child: NumericOptionSliderTile(
         label: label,
+        autofocus: autofocus,
         options: options,
         value: value,
         labelBuilder: labelBuilder,

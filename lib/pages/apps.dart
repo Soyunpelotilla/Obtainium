@@ -1315,6 +1315,28 @@ class AppsPageState extends State<AppsPage> {
             child: Scrollbar(
               interactive: true,
               controller: scrollController,
+              child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              includeSemantics: false,
+              onFocusChange: (hasFocus) {
+                // Sin baile en Aplicaciones: al volver el foco a
+                // Buscar o a los iconos de arriba, hasta arriba.
+                if (!hasFocus || !settingsProvider.isTV) return;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  final focused =
+                      FocusManager.instance.primaryFocus?.context;
+                  final box = focused?.findRenderObject() as RenderBox?;
+                  if (box == null || !box.hasSize) return;
+                  if (box.localToGlobal(Offset.zero).dy > 180) return;
+                  if (scrollController.hasClients) {
+                    scrollController.animateTo(0,
+                        duration: const Duration(milliseconds: 150),
+                        curve: Curves.easeOut);
+                  }
+                });
+              },
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 controller: scrollController,
@@ -1395,6 +1417,7 @@ class AppsPageState extends State<AppsPage> {
             ),
           ),
         ),
+              ),
       ),
     );
   }

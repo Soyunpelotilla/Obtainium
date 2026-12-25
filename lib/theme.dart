@@ -9,6 +9,20 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// When [isTV] is true, focus overlays are strengthened across components so
 /// the D-pad focus position is always clearly visible from across the room.
+class _SinTransicionPageTransitionsBuilder
+    extends PageTransitionsBuilder {
+  const _SinTransicionPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
+}
+
 ThemeData buildObtainiumTheme(
   ColorScheme colorScheme,
   String? fontFamily, {
@@ -68,9 +82,11 @@ ThemeData buildObtainiumTheme(
     useMaterial3: true,
     colorScheme: colorScheme,
     fontFamily: fontFamily,
-    pageTransitionsTheme: const PageTransitionsTheme(
+    pageTransitionsTheme: PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
-        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.android: isTV
+            ? const _SinTransicionPageTransitionsBuilder()
+            : const FadeForwardsPageTransitionsBuilder(),
         TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
         TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
       },
