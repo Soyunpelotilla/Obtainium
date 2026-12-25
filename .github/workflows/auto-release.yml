@@ -233,13 +233,11 @@ jobs:
           if __name__ == "__main__":
               main()
           PYEOF
-          # Los 4 archivos de TV se cogen frescos del original y se les
-          # aplican los cambios como parches pequeños con ancla exacta.
-          # Así no hay conflictos de mezcla: solo fallaría si el original
-          # cambia justo las líneas del parche, y entonces se para sin
-          # publicar nada.
-          git checkout "refs/upstream-tags/$TAG" -- $TV_FILES
-          python3 - <<'PYEOF'
+
+      - name: Aplicar cambios de TV Box (1 de 2)
+        if: steps.check.outputs.build == 'true'
+        run: |
+          python3 <<'PYEOF'
           #!/usr/bin/env python3
           """Aplica los cambios de TV Box sobre el código del Obtainium original.
 
@@ -471,6 +469,72 @@ jobs:
                   ),
               ],
           )
+
+
+          if fallos:
+              print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
+              sys.exit(1)
+          print("Primera parte de los cambios de TV Box aplicada.")
+          PYEOF
+
+      - name: Aplicar cambios de TV Box (2 de 2) y subir
+        if: steps.check.outputs.build == 'true'
+        run: |
+          python3 <<'PYEOF'
+          #!/usr/bin/env python3
+          """Aplica los cambios de TV Box sobre el código del Obtainium original.
+
+          Cada cambio busca su zona por la parte clave, tolerando cambios de
+          espacios, comillas o formato, y con una segunda forma de encontrarla
+          de reserva. Al final se comprueba que todos los cambios están de
+          verdad en el código: si falta uno, el script falla y el workflow se
+          para sin publicar una versión sin los arreglos. Si un cambio ya
+          estaba aplicado, se salta.
+          """
+          import pathlib
+          import re
+          import sys
+
+          fallos = []
+
+
+          def parche(ruta, nombre, ya_aplicado, intentos):
+              """intentos: lista de (patrón, reemplazo) en orden de preferencia.
+
+              El reemplazo puede usar \\1, \\2... para conservar la sangría.
+              Solo se aplica si el patrón aparece exactamente una vez.
+              """
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in intentos:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n == 1:
+                      p.write_text(nuevo)
+                      print(f"OK: {nombre}")
+                      return
+              fallos.append(nombre)
+              print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+
+
+          def parche_multi(ruta, nombre, ya_aplicado, cambios):
+              """Como parche, pero aplica TODOS los cambios de la lista."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  texto, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n != 1:
+                      fallos.append(nombre)
+                      print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
+                      return
+              p.write_text(texto)
+              print(f"OK: {nombre}")
+
 
           # 8. Borde y relleno de foco a la vez en TV: el relleno lo pinta el
           #    mismo anillo de foco, sin el fundido de Material que llegaba
