@@ -63,14 +63,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           TAG="${{ steps.check.outputs.latest }}"
-          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart"
+          TV_FILES="lib/providers/settings_provider.dart lib/components/ui_widgets.dart lib/components/generated_form_renderer.dart lib/pages/home.dart lib/main.dart"
           if ! git merge --no-commit --no-ff "refs/upstream-tags/$TAG"; then
             CONFLICTS=$(git diff --name-only --diff-filter=U)
             echo "Conflictos: $CONFLICTS"
             for f in $CONFLICTS; do
               case "$f" in
                 .github/workflows/*) git checkout --ours "$f" && git add "$f" ;;
-                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart)
+                lib/providers/settings_provider.dart|lib/components/ui_widgets.dart|lib/components/generated_form_renderer.dart|lib/pages/home.dart|lib/main.dart)
                   # Se coge el archivo nuevo del original y abajo se
                   # reaplican los cambios de TV como parches pequeños.
                   git checkout "refs/upstream-tags/$TAG" -- "$f" && git add "$f" ;;
@@ -299,6 +299,23 @@ jobs:
               "    // Popups de bienvenida y aviso Google desactivados en este fork.\n"
               "    sp.welcomeShown = true;\n"
               "    sp.googleVerificationWarningShown = true;\n",
+          )
+
+          # 5. La ficha que la app se crea a sí misma al primer arranque apunta
+          #    a este fork, no al repo del autor original.
+          parche(
+              "lib/providers/settings_provider.dart",
+              "ficha propia a este fork (URL)",
+              "https://github.com/Soyunpelotilla/Obtainium",
+              "const String obtainiumUrl = 'https://github.com/ImranR98/Obtainium';\n",
+              "const String obtainiumUrl = 'https://github.com/Soyunpelotilla/Obtainium';\n",
+          )
+          parche(
+              "lib/main.dart",
+              "ficha propia a este fork (autor)",
+              "author: 'Soyunpelotilla'",
+              "                      author: 'ImranR98',\n",
+              "                      author: 'Soyunpelotilla',\n",
           )
 
           if fallos:
