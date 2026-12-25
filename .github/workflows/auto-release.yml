@@ -224,29 +224,39 @@ jobs:
           #!/usr/bin/env python3
           """Aplica los cambios de TV Box sobre el código del Obtainium original.
 
-          Cada cambio es un parche pequeño con un ancla exacta. Si el original
-          cambia esa zona y el ancla ya no está, el script falla sin tocar nada
-          más, para que el workflow se pare y no publique una versión rota.
-          Si el cambio ya estaba aplicado, se salta.
+          Cada cambio busca su zona por la parte clave, tolerando cambios de
+          espacios, comillas o formato, y con una segunda forma de encontrarla
+          de reserva. Al final se comprueba que todos los cambios están de
+          verdad en el código: si falta uno, el script falla y el workflow se
+          para sin publicar una versión sin los arreglos. Si un cambio ya
+          estaba aplicado, se salta.
           """
           import pathlib
+          import re
           import sys
 
           fallos = []
 
 
-          def parche(ruta, nombre, ya_aplicado, ancla, reemplazo):
+          def parche(ruta, nombre, ya_aplicado, intentos):
+              """intentos: lista de (patrón, reemplazo) en orden de preferencia.
+
+              El reemplazo puede usar \\1, \\2... para conservar la sangría.
+              Solo se aplica si el patrón aparece exactamente una vez.
+              """
               p = pathlib.Path(ruta)
               texto = p.read_text()
               if ya_aplicado in texto:
                   print(f"OK (ya estaba): {nombre}")
                   return
-              if texto.count(ancla) != 1:
-                  fallos.append(nombre)
-                  print(f"FALLO: {nombre} (ancla no encontrada o repetida en {ruta})")
-                  return
-              p.write_text(texto.replace(ancla, reemplazo))
-              print(f"OK: {nombre}")
+              for patron, reemplazo in intentos:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M)
+                  if n == 1:
+                      p.write_text(nuevo)
+                      print(f"OK: {nombre}")
+                      return
+              fallos.append(nombre)
+              print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
 
 
           # 1. Detección de TV también por leanback_only y HDMI CEC (TV Box AOSP).
@@ -254,38 +264,56 @@ jobs:
               "lib/providers/settings_provider.dart",
               "detección TV leanback_only + CEC",
               "android.software.leanback_only",
-              "          info.systemFeatures.contains('android.software.leanback');\n",
-              "          info.systemFeatures.contains('android.software.leanback') ||\n"
-              "          info.systemFeatures.contains('android.software.leanback_only') ||\n"
-              "          info.systemFeatures.contains('android.hardware.hdmi.cec');\n",
+              [
+                  (
+                      r"info\.systemFeatures\.contains\(['\"]android\.software\.leanback['\"]\)\s*;",
+                      "info.systemFeatures.contains('android.software.leanback') ||\n"
+                      "          info.systemFeatures.contains('android.software.leanback_only') ||\n"
+                      "          info.systemFeatures.contains('android.hardware.hdmi.cec');",
+                  ),
+                  (
+                      r"(info\.systemFeatures\.contains\(['\"]android\.software\.leanback['\"]\))"
+                      r"(?=\s*(?:\|\||;|\)))",
+                      r"\1 || info.systemFeatures.contains('android.software.leanback_only')"
+                      r" || info.systemFeatures.contains('android.hardware.hdmi.cec')",
+                  ),
+              ],
           )
 
-          # 2. Foco inicial de TV forzado al abrir.
-          p = pathlib.Path("lib/components/ui_widgets.dart")
-          texto = p.read_text()
-          if "if (scope.hasFocus) return;" not in texto:
+          # 2. Foco inicial de TV forzado al abrir: fuera la salida anticipada.
+          if not re.search(r"if\s*\(\s*scope\.hasFocus\s*\)",
+                           pathlib.Path("lib/components/ui_widgets.dart").read_text()):
               print("OK (ya estaba): foco inicial TV")
-          elif texto.count("      if (scope.hasFocus) return;\n") == 1:
-              p.write_text(texto.replace("      if (scope.hasFocus) return;\n", ""))
-              print("OK: foco inicial TV")
           else:
-              fallos.append("foco inicial TV")
-              print("FALLO: foco inicial TV")
+              parche(
+                  "lib/components/ui_widgets.dart",
+                  "foco inicial TV",
+                  "\0sin-marcador\0",
+                  [
+                      (r"^[ \t]*if\s*\(\s*scope\.hasFocus\s*\)\s*return;[ \t]*\n", ""),
+                      (r"^[ \t]*if\s*\(\s*scope\.hasFocus\s*\)\s*\{\s*return;\s*\}[ \t]*\n", ""),
+                  ],
+              )
 
           # 3. Teclado al activar un campo de texto con el mando.
           parche(
               "lib/components/generated_form_renderer.dart",
               "teclado en campos de texto",
               "TextInput.show",
-              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-              "              widget.textFocusNode.requestFocus();\n"
-              "            });\n",
-              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-              "              if (!mounted) return;\n"
-              "              widget.textFocusNode.requestFocus();\n"
-              "              SystemChannels.textInput\n"
-              "                  .invokeMethod<void>('TextInput.show');\n"
-              "            });\n",
+              [
+                  (
+                      r"^([ \t]*)widget\.textFocusNode\.requestFocus\(\)\s*;[ \t]*\n",
+                      r"\1if (!mounted) return;" + "\n"
+                      r"\1widget.textFocusNode.requestFocus();" + "\n"
+                      r"\1SystemChannels.textInput.invokeMethod<void>('TextInput.show');" + "\n",
+                  ),
+                  (
+                      r"^([ \t]*)([\w.]*textFocusNode\.requestFocus\(\)\s*;)[ \t]*\n",
+                      r"\1if (!mounted) return;" + "\n"
+                      r"\1\2" + "\n"
+                      r"\1SystemChannels.textInput.invokeMethod<void>('TextInput.show');" + "\n",
+                  ),
+              ],
           )
 
           # 4. Sin popups de bienvenida ni aviso de Google: se marcan como ya
@@ -294,11 +322,22 @@ jobs:
               "lib/pages/home.dart",
               "sin popups de bienvenida/Google",
               "Popups de bienvenida y aviso Google desactivados",
-              "    await sp.initializeSettings();\n",
-              "    await sp.initializeSettings();\n"
-              "    // Popups de bienvenida y aviso Google desactivados en este fork.\n"
-              "    sp.welcomeShown = true;\n"
-              "    sp.googleVerificationWarningShown = true;\n",
+              [
+                  (
+                      r"^([ \t]*)await\s+sp\.initializeSettings\(\)\s*;[ \t]*\n",
+                      r"\1await sp.initializeSettings();" + "\n"
+                      r"\1// Popups de bienvenida y aviso Google desactivados en este fork." + "\n"
+                      r"\1sp.welcomeShown = true;" + "\n"
+                      r"\1sp.googleVerificationWarningShown = true;" + "\n",
+                  ),
+                  (
+                      r"^([ \t]*)(await\s+[\w.]+\.initializeSettings\(\)\s*;)[ \t]*\n",
+                      r"\1\2" + "\n"
+                      r"\1// Popups de bienvenida y aviso Google desactivados en este fork." + "\n"
+                      r"\1sp.welcomeShown = true;" + "\n"
+                      r"\1sp.googleVerificationWarningShown = true;" + "\n",
+                  ),
+              ],
           )
 
           # 5. La ficha que la app se crea a sí misma al primer arranque apunta
@@ -307,21 +346,60 @@ jobs:
               "lib/providers/settings_provider.dart",
               "ficha propia a este fork (URL)",
               "https://github.com/Soyunpelotilla/Obtainium",
-              "const String obtainiumUrl = 'https://github.com/ImranR98/Obtainium';\n",
-              "const String obtainiumUrl = 'https://github.com/Soyunpelotilla/Obtainium';\n",
+              [
+                  (
+                      r"(obtainiumUrl\s*=\s*['\"])https://github\.com/ImranR98/Obtainium(['\"])",
+                      r"\1https://github.com/Soyunpelotilla/Obtainium\2",
+                  ),
+                  (
+                      r"https://github\.com/ImranR98/Obtainium(?=['\"])",
+                      "https://github.com/Soyunpelotilla/Obtainium",
+                  ),
+              ],
           )
           parche(
               "lib/main.dart",
               "ficha propia a este fork (autor)",
               "author: 'Soyunpelotilla'",
-              "                      author: 'ImranR98',\n",
-              "                      author: 'Soyunpelotilla',\n",
+              [
+                  (
+                      r"author\s*:\s*['\"]ImranR98['\"](\s*,\s*\n\s*name\s*:\s*['\"]Obtainium['\"])",
+                      r"author: 'Soyunpelotilla'\1",
+                  ),
+                  (
+                      r"author\s*:\s*['\"]ImranR98['\"]",
+                      "author: 'Soyunpelotilla'",
+                  ),
+              ],
           )
+
+          # Comprobación final: todos los cambios tienen que estar en el código.
+          comprobaciones = [
+              ("lib/providers/settings_provider.dart", "android.software.leanback_only", True),
+              ("lib/providers/settings_provider.dart", "android.hardware.hdmi.cec", True),
+              ("lib/providers/settings_provider.dart",
+               "https://github.com/Soyunpelotilla/Obtainium", True),
+              ("lib/providers/settings_provider.dart",
+               "https://github.com/ImranR98/Obtainium", False),
+              ("lib/components/generated_form_renderer.dart", "TextInput.show", True),
+              ("lib/pages/home.dart", "sp.welcomeShown = true;", True),
+              ("lib/pages/home.dart", "sp.googleVerificationWarningShown = true;", True),
+              ("lib/main.dart", "author: 'Soyunpelotilla'", True),
+          ]
+          for ruta, marca, debe_estar in comprobaciones:
+              esta = marca in pathlib.Path(ruta).read_text()
+              if esta != debe_estar:
+                  fallos.append(f"comprobación final: {marca} en {ruta}")
+                  print(f"FALLO comprobación final: {marca} en {ruta}")
+          if re.search(r"if\s*\(\s*scope\.hasFocus\s*\)\s*return;",
+                       pathlib.Path("lib/components/ui_widgets.dart").read_text()):
+              fallos.append("comprobación final: foco inicial TV")
+              print("FALLO comprobación final: sigue la línea de foco en ui_widgets.dart")
 
           if fallos:
               print("Parches que no se pudieron aplicar: " + ", ".join(fallos))
               sys.exit(1)
-          print("Todos los cambios de TV Box aplicados.")
+          print("Todos los cambios de TV Box aplicados y comprobados.")
           PYEOF
           git add -A
           if git diff --cached --quiet; then
