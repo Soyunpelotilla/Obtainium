@@ -293,6 +293,22 @@ jobs:
               print(f"OK: {nombre}")
 
 
+          def parche_si_existe(ruta, nombre, ya_aplicado, cambios):
+              """Aplica los cambios solo si la zona vieja está; si ya está
+              corregida o no existe, se salta sin fallar."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n == 1:
+                      texto = nuevo
+              p.write_text(texto)
+              print(f"OK: {nombre}")
+
+
           # 1. Detección de TV también por leanback_only y HDMI CEC (TV Box AOSP).
           parche(
               "lib/providers/settings_provider.dart",
@@ -532,6 +548,22 @@ jobs:
                       fallos.append(nombre)
                       print(f"FALLO: {nombre} (zona no encontrada o repetida en {ruta})")
                       return
+              p.write_text(texto)
+              print(f"OK: {nombre}")
+
+
+          def parche_si_existe(ruta, nombre, ya_aplicado, cambios):
+              """Aplica los cambios solo si la zona vieja está; si ya está
+              corregida o no existe, se salta sin fallar."""
+              p = pathlib.Path(ruta)
+              texto = p.read_text()
+              if ya_aplicado in texto:
+                  print(f"OK (ya estaba): {nombre}")
+                  return
+              for patron, reemplazo in cambios:
+                  nuevo, n = re.subn(patron, reemplazo, texto, flags=re.M | re.S)
+                  if n == 1:
+                      texto = nuevo
               p.write_text(texto)
               print(f"OK: {nombre}")
 
@@ -844,6 +876,36 @@ jobs:
               ],
           )
 
+          # 15. Corrección del controlador si quedó la versión vieja en el
+          #     repo: firma nueva de Flutter y sin viewport inexistente.
+          parche_si_existe(
+              "lib/components/ui_widgets.dart",
+              "corrección del controlador sin baile",
+              "RenderAbstractViewport.maybeOf",
+              [
+                  (
+                      r"(ScrollPositionAlignmentPolicy\.explicit,\n)(\s*\}\) \{)",
+                      r"\1    RenderObject? targetRenderObject,\n" + r"\2",
+                  ),
+                  (
+                      r"final destino = viewport\.getOffsetToReveal\(object, alignment\);\s*if \(destino\.offset <= 140\) return Future<void>\.value\(\);",
+                      "final vista = RenderAbstractViewport.maybeOf(object);\n"
+                      "      final destino = vista?.getOffsetToReveal(object, alignment);\n"
+                      "      if (destino != null && destino.offset <= 140) {\n"
+                      "        return Future<void>.value();\n"
+                      "      }",
+                  ),
+                  (
+                      r"(alignmentPolicy: alignmentPolicy,\n)(\s*\);)",
+                      r"\1      targetRenderObject: targetRenderObject,\n" + r"\2",
+                  ),
+                  (
+                      r"(import 'package:material_ui/material_ui\.dart';)",
+                      r"\1" + "\nimport 'package:flutter/rendering.dart';",
+                  ),
+              ],
+          )
+
           # Comprobación final: todos los cambios tienen que estar en el código.
           comprobaciones = [
               ("lib/providers/settings_provider.dart", "android.software.leanback_only", True),
@@ -877,6 +939,7 @@ jobs:
               ("lib/pages/settings.dart", "ControladorSinBaile()", True),
               ("lib/pages/apps.dart", "ControladorSinBaile()", True),
               ("lib/components/ui_widgets.dart", "pintado se queda al salir", True),
+              ("lib/components/ui_widgets.dart", "RenderAbstractViewport.maybeOf", True),
           ]
           for ruta, marca, debe_estar in comprobaciones:
               esta = marca in pathlib.Path(ruta).read_text()
